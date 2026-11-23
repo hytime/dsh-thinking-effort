@@ -132,6 +132,51 @@ const versionRanges: readonly VersionRange[] = [
       takeoverTransport: 'optional',
     },
   },
+  {
+    // The 0.2.3 line. Verified through `0.2.3-alpha.2`; the bound is the first
+    // release of the next minor line (`0.2.4-0`), so the whole `0.2.3` line and
+    // its prereleases resolve here.
+    //
+    // `0.2.3-alpha.1` is a MINOR bump that vendors cordis `4.2.0-alpha.1`
+    // (from `4.1.0`), so the vendor boundary — not a DSH surface — is what had
+    // to be re-verified:
+    //
+    // - `ctx.root` became the symbol-keyed `ctx[Context.root]`. This plugin
+    //   reads no root context: it takes `settings`, `fiber`, `get`, `inject`,
+    //   `timeout`, `on` and `effect` off the context it is applied with, all of
+    //   which are unchanged.
+    // - `Fiber` dropped its own `Context.intercept` seeding (moved into the
+    //   isolation machinery). This plugin declares plain string-array `inject`
+    //   and never touches `Context.intercept`/`Context.isolate`.
+    // - `EventsService` labels its `AggregateError` and `ValidationError` gained
+    //   static helpers. Both are internal error-path improvements.
+    //
+    // On the DSH side the API surfaces this plugin reads are unchanged or
+    // additively extended, so the mapped capabilities stay the same:
+    //
+    // - `plugin-compatibility` (the `engines.dsh` gate) is byte-identical to
+    //   `0.2.2-rc.5`, so the install check accepts this line unchanged.
+    // - `settings` changes one internal line (`ctx.root` → `ctx[Context.root]`
+    //   in the legacy-document import); the controller, `configForms` and the
+    //   descriptor shape this plugin reads are untouched.
+    // - `client/ui-slots` adds an optional `module` field to a registration;
+    //   `client/ui-settings` adds optional owner-prop types; `client/store`
+    //   renames one catch binding. None of them changes a shape this plugin
+    //   sends or receives.
+    // - pi-ai's `compatProfile` and every `COMPAT_GATE` are unchanged, so the
+    //   editable field set stays at the 18 this plugin maps.
+    minimum: '0.2.3-0',
+    maximumExclusive: '0.2.4-0',
+    capabilities: {
+      settingsTransport: 'modern',
+      settingsApi: 'remote.settings',
+      settingsModel: 'entry-config',
+      baseModelFields: completeBaseModelFields,
+      gatewayCompatFields: ALPHA3_PLUS_COMPAT_FIELDS,
+      externalLanguages: true,
+      takeoverTransport: 'optional',
+    },
+  },
 ]
 
 function comparableVersion(value: string): ComparableVersion {

@@ -1181,7 +1181,7 @@ describe('compatibility documentation and root validation', () => {
     // documented boundary is the floor the plugin installs on and the exclusive
     // bound past which the map stops answering.
     { name: 'supported capability floor', pattern: /0\.1\.7-alpha\.1/ },
-    { name: 'capability upper bound', pattern: /0\.2\.3-0/ },
+    { name: 'capability upper bound', pattern: /0\.2\.4-0/ },
     { name: 'Auto reset semantics', pattern: /Auto[^\n]*(?:unset|取消|恢复|復元|복원)/i },
     {
       name: 'optional takeover semantics',

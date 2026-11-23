@@ -9,11 +9,11 @@ const modern = { settings: 'remote', externalLanguages: true } as const
 const noSettings = { settings: 'none', externalLanguages: false } as const
 
 /**
- * The supported window is `0.1.7-alpha.1` through `0.2.2`: the entry-config
+ * The supported window is `0.1.7-alpha.1` through `0.2.3`: the entry-config
  * settings model, the modern Settings transport, the fully grown editable compat
  * field set, external language packs and optional takeover. Everything older
  * than `0.1.7-alpha.1` — the rc.7/rc.8, `0.1.2`, `0.1.3` and `0.1.6` lines — is
- * outside the map, and so is `0.2.3-0` and everything after it.
+ * outside the map, and so is `0.2.4-0` and everything after it.
  */
 const windowCapabilities = {
   settingsTransport: 'modern',
@@ -58,18 +58,19 @@ describe('version capability map', () => {
       '0.2.0-rc.1', '0.2.0-rc.2', '0.2.0',
       '0.2.1-alpha.1', '0.2.1',
       '0.2.2-alpha.0', '0.2.2-alpha.2', '0.2.2',
+      '0.2.3-0', '0.2.3-alpha.1', '0.2.3-alpha.2', '0.2.3',
     ]) {
       expect(capabilitiesForVersion(version)).toEqual(windowCapabilities)
       expect(takeoverTransportForVersion(version)).toBe('optional')
       expect(settingsModelForVersion(version)).toBe('entry-config')
     }
     // The first release of the next minor line is the exclusive upper bound.
-    expect(capabilitiesForVersion('0.2.3-0')).toBeUndefined()
+    expect(capabilitiesForVersion('0.2.4-0')).toBeUndefined()
   })
 
   it('keeps the half-open bounds and accepts semver build metadata', () => {
     expect(capabilitiesForVersion('0.1.6-alpha.2')).toBeUndefined()
-    expect(capabilitiesForVersion('0.2.3-0')).toBeUndefined()
+    expect(capabilitiesForVersion('0.2.4-0')).toBeUndefined()
     expect(capabilitiesForVersion('0.3.0')).toBeUndefined()
 
     expect(capabilitiesForVersion('0.1.7-alpha.1+ci.1')).toEqual(windowCapabilities)
@@ -77,7 +78,8 @@ describe('version capability map', () => {
     expect(capabilitiesForVersion('0.2.0+build.9')).toEqual(windowCapabilities)
     expect(capabilitiesForVersion('0.2.1-alpha.1+build.3')).toEqual(windowCapabilities)
     expect(capabilitiesForVersion('0.2.2-alpha.2+build.5')).toEqual(windowCapabilities)
-    expect(capabilitiesForVersion('0.2.3-0+build.5')).toBeUndefined()
+    expect(capabilitiesForVersion('0.2.3-0+build.5')).toEqual(windowCapabilities)
+    expect(capabilitiesForVersion('0.2.4-0+build.5')).toBeUndefined()
   })
 
   it('carries the complete mapped matrix in compatibility reports', () => {

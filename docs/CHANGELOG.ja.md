@@ -10,6 +10,10 @@
 
 ## [Unreleased]
 
+### 互換性 / Compatibility
+
+- バージョンマップに `0.2.3` ウィンドウ（`0.2.3-0` から `<0.2.4-0`）を追加し、`0.2.3-alpha.1` / `0.2.3-alpha.2` を対象にしました。このラインは vendored cordis を `4.1.0` から `4.2.0-alpha.1` に上げています：`ctx.root` はシンボルキーの `ctx[Context.root]` になり、`Fiber` は `Context.intercept` を自前で播種しなくなり、`EventsService` はエラーメッセージにイベント名を付けます。本プラグインはいずれも使用しません — apply された context から `settings`、`fiber`、`get`、`inject`、`timeout`、`on`、`effect` を読むだけで、`inject` は文字列配列として宣言しています。DSH 側で本プラグインが読む面は未変更または追加のみです：`plugin-compatibility` は `0.2.2-rc.5` とバイト単位で同一（インストール判定は不変）、`settings` は内部 1 行のみ変更、`client/ui-slots` は任意の `module` フィールドを追加、`client/ui-settings` は任意の owner props 型を追加、`client/store` は catch 束縛を 1 つ改名しています。pi-ai の `compatProfile` とすべての `COMPAT_GATE` は未変更で、編集可能な 18 フィールドはそのままです。
+
 ## [0.4.2] - 2026-11-11
 
 ### 新增 / Added

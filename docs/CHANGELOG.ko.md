@@ -10,6 +10,10 @@
 
 ## [Unreleased]
 
+### 호환성 / Compatibility
+
+- 버전 맵에 `0.2.3` 윈도우(`0.2.3-0` ~ `<0.2.4-0`)를 추가하여 `0.2.3-alpha.1` / `0.2.3-alpha.2`를 포함했습니다. 이 라인은 vendored cordis를 `4.1.0`에서 `4.2.0-alpha.1`로 올립니다: `ctx.root`가 심볼 키 `ctx[Context.root]`로 바뀌고, `Fiber`는 더 이상 `Context.intercept`를 직접 시딩하지 않으며, `EventsService`는 오류 메시지에 이벤트 이름을 붙입니다. 이 플러그인은 그중 어느 것도 사용하지 않습니다 — apply된 context에서 `settings`, `fiber`, `get`, `inject`, `timeout`, `on`, `effect`만 읽고, `inject`는 문자열 배열로 선언합니다. DSH 측에서 이 플러그인이 읽는 면은 변경되지 않았거나 추가만 되었습니다: `plugin-compatibility`는 `0.2.2-rc.5`와 바이트 단위로 동일(설치 게이트 불변), `settings`는 내부 한 줄만 변경, `client/ui-slots`는 선택적 `module` 필드 추가, `client/ui-settings`는 선택적 owner props 타입 추가, `client/store`는 catch 바인딩 하나를 이름만 변경했습니다. pi-ai의 `compatProfile`과 모든 `COMPAT_GATE`는 변경되지 않아 편집 가능한 18개 필드는 그대로입니다.
+
 ## [0.4.2] - 2026-11-11
 
 ### 新增 / Added

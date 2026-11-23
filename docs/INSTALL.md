@@ -45,7 +45,7 @@ The version map applies these gateway capability rules:
 
 | DSH range | Gateway compat fields | Takeover transport |
 | --- | --- | --- |
-| `0.1.7-alpha.1` to `<0.2.3-0` | All 18 fields when exposed by the DSH schema | Optional |
+| `0.1.7-alpha.1` to `<0.2.4-0` | All 18 fields when exposed by the DSH schema | Optional |
 
 From `0.1.7-alpha.1` onward, field availability follows the runtime schema.
 DSH `0.1.0-rc.8` and later supported ranges follow the field availability shown above. The UI does not show fields that the runtime schema does not expose. If the optional transport is absent or disabled, no takeover is applied.

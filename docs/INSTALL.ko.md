@@ -45,7 +45,7 @@ version-map은 다음 규칙으로 게이트웨이 capability를 판정합니다
 
 | DSH 범위 | Gateway compat 필드 | Takeover transport |
 | --- | --- | --- |
-| `0.1.7-alpha.1`부터 `<0.2.3-0`까지 | schema가 노출하는 경우 18개 필드 모두 지원 | 선택 사항 |
+| `0.1.7-alpha.1`부터 `<0.2.4-0`까지 | schema가 노출하는 경우 18개 필드 모두 지원 | 선택 사항 |
 
 DSH `0.1.0-rc.8` 이후 지원 범위에서는 필드 사용 가능 여부가 런타임 schema 노출에 따라 결정됩니다.
 런타임 schema가 노출하지 않는 필드는 UI에 표시되지 않습니다. 선택 사항인 transport가 설치되지 않았거나 비활성화된 경우 takeover를 적용하지 않습니다.
