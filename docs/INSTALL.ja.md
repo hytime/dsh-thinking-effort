@@ -45,7 +45,7 @@ version-map はゲートウェイ capability を次のように判定します�
 
 | DSH 範囲 | Gateway compat フィールド | Takeover transport |
 | --- | --- | --- |
-| `0.1.7-alpha.1` から `<0.2.4-0` | schema が公開する場合は 18 フィールドすべてに対応 | 任意 |
+| `0.1.7-alpha.1` から `<0.3.1-0` | schema が公開する場合は 18 フィールドすべてに対応 | 任意 |
 
 DSH `0.1.0-rc.8` 以降の対応範囲では、フィールドの有無は実行時 schema の公開内容に従います。
 実行時 schema が公開しないフィールドは UI に表示されません。オプションの transport が未インストールまたは無効の場合、takeover は適用されません。

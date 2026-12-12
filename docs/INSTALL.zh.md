@@ -51,7 +51,7 @@ version-map 按以下规则判断网关能力：
 
 | DSH 范围 | Gateway compat 字段 | Takeover transport |
 | --- | --- | --- |
-| `0.1.7-alpha.1` 至 `<0.2.4-0` | schema 暴露时支持全部 18 个字段 | 可选 |
+| `0.1.7-alpha.1` 至 `<0.3.1-0` | schema 暴露时支持全部 18 个字段 | 可选 |
 
 从 DSH `0.1.0-rc.8` 起，后续支持范围均以运行时 schema 暴露为准。
 运行时 schema 没有暴露的字段不会在界面中显示。可选 transport 未安装或未启用时，不会执行 takeover。

@@ -12,6 +12,10 @@
 
 ### 互換性 / Compatibility
 
+- バージョンマップに `0.3.0` ウィンドウ（`0.3.0-0` から `<0.3.1-0`）を追加し、`0.3.0-alpha.1` を対象にしました。マイナーバージョンですが、本プラグインが読む面は動いていません：`plugin-compatibility`（`engines.dsh` インストール判定）は `0.2.3-alpha.4` とバイト単位で同一、vendored cordis は `4.2.0-alpha.3` から `4.2.0-alpha.4` へ上がりますが**ソース変更なし**（マニフェストのバージョンのみ）、`settings` は JSDoc コメント 1 箇所のみ、`llm-pi-ai` の `index.ts` は未変更のため `compatProfile` とすべての `COMPAT_GATE` は本プラグインがマップする 18 フィールドを提供し続けます。`client/store`、`client/ui-slots`、`client/ui-settings`、`boot/app-boot`、`api/settings-controller` はいずれもバイト単位で同一です。pi-ai catalog の変更 1 点に言及します：`supportsMidConvoSystemMessages` と `supportsMidConvoToolChanges` の既定方針が `withhold` から `offer` へ変わります。どちらも本プラグインの編集可能集合には含まれないため 18 フィールドに影響はありませんが、将来公開するなら明示的に追加する必要があります。
+
+### 互換性 / Compatibility
+
 - バージョンマップに `0.2.3` ウィンドウ（`0.2.3-0` から `<0.2.4-0`）を追加し、`0.2.3-alpha.1` / `0.2.3-alpha.2` を対象にしました。このラインは vendored cordis を `4.1.0` から `4.2.0-alpha.1` に上げています：`ctx.root` はシンボルキーの `ctx[Context.root]` になり、`Fiber` は `Context.intercept` を自前で播種しなくなり、`EventsService` はエラーメッセージにイベント名を付けます。本プラグインはいずれも使用しません — apply された context から `settings`、`fiber`、`get`、`inject`、`timeout`、`on`、`effect` を読むだけで、`inject` は文字列配列として宣言しています。DSH 側で本プラグインが読む面は未変更または追加のみです：`plugin-compatibility` は `0.2.2-rc.5` とバイト単位で同一（インストール判定は不変）、`settings` は内部 1 行のみ変更、`client/ui-slots` は任意の `module` フィールドを追加、`client/ui-settings` は任意の owner props 型を追加、`client/store` は catch 束縛を 1 つ改名しています。pi-ai の `compatProfile` とすべての `COMPAT_GATE` は未変更で、編集可能な 18 フィールドはそのままです。
 
 ## [0.4.2] - 2026-11-11

@@ -177,6 +177,42 @@ const versionRanges: readonly VersionRange[] = [
       takeoverTransport: 'optional',
     },
   },
+  {
+    // The 0.3.0 line. Verified through `0.3.0-alpha.1`; the bound is the first
+    // release of the next minor line (`0.3.1-0`), so the whole `0.3.0` line and
+    // its prereleases resolve here.
+    //
+    // This is a MINOR bump, but the surfaces this plugin reads did not move:
+    //
+    // - `plugin-compatibility` (the `engines.dsh` install gate) is byte-identical
+    //   to `0.2.3-alpha.4`, so the install check accepts this line unchanged.
+    // - vendored cordis bumps `4.2.0-alpha.3` → `4.2.0-alpha.4` with **no source
+    //   change**; only the manifest version differs.
+    // - `settings` changes one JSDoc comment (the config editor's home-patch
+    //   behaviour). No code path this plugin calls is touched.
+    // - `llm-pi-ai`'s `index.ts` is unchanged, so `compatProfile` and every
+    //   `COMPAT_GATE` keep offering the 18 fields this plugin maps.
+    // - `client/store`, `client/ui-slots`, `client/ui-settings`,
+    //   `boot/app-boot` and `api/settings-controller` are byte-identical.
+    //
+    // One pi-ai catalog change is worth naming because it moves a compat
+    // DEFAULT: `supportsMidConvoSystemMessages` and `supportsMidConvoToolChanges`
+    // flip from `withhold` to `offer` on declared routes. Neither field is in
+    // this plugin's editable set, so the 18 fields it renders are unaffected —
+    // but the flip means the official catalog now offers two more controls, and
+    // a later window that wants to expose them must add them explicitly.
+    minimum: '0.3.0-0',
+    maximumExclusive: '0.3.1-0',
+    capabilities: {
+      settingsTransport: 'modern',
+      settingsApi: 'remote.settings',
+      settingsModel: 'entry-config',
+      baseModelFields: completeBaseModelFields,
+      gatewayCompatFields: ALPHA3_PLUS_COMPAT_FIELDS,
+      externalLanguages: true,
+      takeoverTransport: 'optional',
+    },
+  },
 ]
 
 function comparableVersion(value: string): ComparableVersion {
