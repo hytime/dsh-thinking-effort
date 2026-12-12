@@ -10,11 +10,14 @@
 
 ## [Unreleased]
 
-### 互換性 / Compatibility
+## [0.4.3] - 2026-12-12
 
 - バージョンマップに `0.3.0` ウィンドウ（`0.3.0-0` から `<0.3.1-0`）を追加し、`0.3.0-alpha.1` を対象にしました。マイナーバージョンですが、本プラグインが読む面は動いていません：`plugin-compatibility`（`engines.dsh` インストール判定）は `0.2.3-alpha.4` とバイト単位で同一、vendored cordis は `4.2.0-alpha.3` から `4.2.0-alpha.4` へ上がりますが**ソース変更なし**（マニフェストのバージョンのみ）、`settings` は JSDoc コメント 1 箇所のみ、`llm-pi-ai` の `index.ts` は未変更のため `compatProfile` とすべての `COMPAT_GATE` は本プラグインがマップする 18 フィールドを提供し続けます。`client/store`、`client/ui-slots`、`client/ui-settings`、`boot/app-boot`、`api/settings-controller` はいずれもバイト単位で同一です。pi-ai catalog の変更 1 点に言及します：`supportsMidConvoSystemMessages` と `supportsMidConvoToolChanges` の既定方針が `withhold` から `offer` へ変わります。どちらも本プラグインの編集可能集合には含まれないため 18 フィールドに影響はありませんが、将来公開するなら明示的に追加する必要があります。
 
 ### 互換性 / Compatibility
+
+- 已在运行中的 `0.3.0-rc.1` 宿主上实测，不只依据 alpha：设置面板正常渲染，供应商下 12 个模型可展开，模型卡片内的 7 档思考档位与按模型压缩阈值均可编辑并显示「已保存」，控制台没有本插件的报错。该版本线唯一的破坏项是 `@deepseek-ai/dsh-client-ui-rewind` 移除，与本插件无关。一处需要记录的差异：`0.3.0` 的客户端服务目录只剩 `layout`、`locale`、`sessions`、`slots`、`theme`、`timer`、`uiWorkspace`、`workspaces`，本插件可选探测的 `ctx.configForms` 已不再提供——这是设计内的降级，`formFor` 不挂载后每次保存都走 `remote.settings`，即 0.1.7 之前的老宿主路径，功能不减。
+- Verified on a live `0.3.0-rc.1` Host rather than only against the alpha: the settings panel renders, the 12 models under the provider expand, the seven effort levels and the per-model compaction ratios inside a model card are editable and report "saved", and the console carries no error from this plugin. The only break on that line is the removal of `@deepseek-ai/dsh-client-ui-rewind`, which this plugin does not touch. One difference worth recording: the `0.3.0` Client Service catalogue is down to `layout`, `locale`, `sessions`, `slots`, `theme`, `timer`, `uiWorkspace` and `workspaces`, so the optional `ctx.configForms` this plugin probes is no longer provided — a designed degradation, where an absent face leaves `formFor` off and every save goes through `remote.settings`, the path a pre-0.1.7 host already used, with no loss of function.
 
 - バージョンマップに `0.2.3` ウィンドウ（`0.2.3-0` から `<0.2.4-0`）を追加し、`0.2.3-alpha.1` / `0.2.3-alpha.2` を対象にしました。このラインは vendored cordis を `4.1.0` から `4.2.0-alpha.1` に上げています：`ctx.root` はシンボルキーの `ctx[Context.root]` になり、`Fiber` は `Context.intercept` を自前で播種しなくなり、`EventsService` はエラーメッセージにイベント名を付けます。本プラグインはいずれも使用しません — apply された context から `settings`、`fiber`、`get`、`inject`、`timeout`、`on`、`effect` を読むだけで、`inject` は文字列配列として宣言しています。DSH 側で本プラグインが読む面は未変更または追加のみです：`plugin-compatibility` は `0.2.2-rc.5` とバイト単位で同一（インストール判定は不変）、`settings` は内部 1 行のみ変更、`client/ui-slots` は任意の `module` フィールドを追加、`client/ui-settings` は任意の owner props 型を追加、`client/store` は catch 束縛を 1 つ改名しています。pi-ai の `compatProfile` とすべての `COMPAT_GATE` は未変更で、編集可能な 18 フィールドはそのままです。
 

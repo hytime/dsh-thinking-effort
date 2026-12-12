@@ -201,6 +201,14 @@ const versionRanges: readonly VersionRange[] = [
     // this plugin's editable set, so the 18 fields it renders are unaffected —
     // but the flip means the official catalog now offers two more controls, and
     // a later window that wants to expose them must add them explicitly.
+    //
+    // Verified against `0.3.0-rc.1` on a live Host, not only against the alpha.
+    // The Client Service catalogue there is down to `layout`, `locale`,
+    // `sessions`, `slots`, `theme`, `timer`, `uiWorkspace` and `workspaces`, so
+    // the optional `ctx.configForms` this plugin probes is gone for good.
+    // `capabilities.externalLanguages` stays true because `locale.addLanguage`
+    // is still served; the loss only removes `formFor`, and every save falls
+    // back to `remote.settings` — the path a pre-0.1.7 host already used.
     minimum: '0.3.0-0',
     maximumExclusive: '0.3.1-0',
     capabilities: {
