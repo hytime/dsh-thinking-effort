@@ -31,7 +31,7 @@ A [DSH (DeepSeek Harness)](https://github.com/deepseek-ai/deepseek-harness) plug
 
 | DSH range | Gateway compatibility settings |
 | --- | --- |
-| `0.1.7-alpha.1` to `<0.2.3-0` | All 18 fields when exposed by the DSH schema. This spans the `0.1.7` settings rewrite and the `0.2.0` through `0.2.2` lines, all verified to keep the same editable field set. Releases below that floor are no longer supported; releases at or beyond the newest bound are unmapped, and the plugin keeps working and follows the capabilities the running host reports instead |
+| `0.1.7-alpha.1` to `<0.3.1-0` | All 18 fields when exposed by the DSH schema. This spans the `0.1.7` settings rewrite and the `0.2.0` through `0.3.0` lines, all verified to keep the same editable field set. Releases below that floor are no longer supported; releases at or beyond the newest bound are unmapped, and the plugin keeps working and follows the capabilities the running host reports instead |
 
 From `0.1.7-alpha.1` onward, field availability follows the runtime schema. The table shows the maximum field set for the supported range; the route protocol can further reduce it.
 
@@ -94,7 +94,7 @@ Use the official DSH CLI to manage the plugin profile. A plain `pnpm install` do
 dsh plugin --profile <profile> add @hytime/dsh-thinking-effort
 
 # Install a specific version
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.2
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.3
 
 # Upgrade
 dsh plugin --profile <profile> update @hytime/dsh-thinking-effort

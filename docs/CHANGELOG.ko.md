@@ -10,6 +10,17 @@
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-12
+
+- 버전 맵에 `0.3.0` 윈도우(`0.3.0-0` ~ `<0.3.1-0`)를 추가하여 `0.3.0-alpha.1`을 포함했습니다. 마이너 버전이지만 이 플러그인이 읽는 면은 움직이지 않았습니다: `plugin-compatibility`(`engines.dsh` 설치 게이트)는 `0.2.3-alpha.4`와 바이트 단위로 동일하고, vendored cordis는 `4.2.0-alpha.3`에서 `4.2.0-alpha.4`로 올라가지만 **소스 변경 없음**(매니페스트 버전만), `settings`는 JSDoc 주석 한 곳만 변경, `llm-pi-ai`의 `index.ts`는 미변경이므로 `compatProfile`과 모든 `COMPAT_GATE`가 이 플러그인이 매핑하는 18개 필드를 계속 제공합니다. `client/store`, `client/ui-slots`, `client/ui-settings`, `boot/app-boot`, `api/settings-controller`는 모두 바이트 단위로 동일합니다. pi-ai catalog 변경 한 가지를 언급합니다: `supportsMidConvoSystemMessages`와 `supportsMidConvoToolChanges`의 기본 정책이 `withhold`에서 `offer`로 바뀝니다. 둘 다 이 플러그인의 편집 가능 집합에 없어 18개 필드에는 영향이 없지만, 향후 노출하려면 명시적으로 추가해야 합니다.
+
+### 호환성 / Compatibility
+
+- 已在运行中的 `0.3.0-rc.1` 宿主上实测，不只依据 alpha：设置面板正常渲染，供应商下 12 个模型可展开，模型卡片内的 7 档思考档位与按模型压缩阈值均可编辑并显示「已保存」，控制台没有本插件的报错。该版本线唯一的破坏项是 `@deepseek-ai/dsh-client-ui-rewind` 移除，与本插件无关。一处需要记录的差异：`0.3.0` 的客户端服务目录只剩 `layout`、`locale`、`sessions`、`slots`、`theme`、`timer`、`uiWorkspace`、`workspaces`，本插件可选探测的 `ctx.configForms` 已不再提供——这是设计内的降级，`formFor` 不挂载后每次保存都走 `remote.settings`，即 0.1.7 之前的老宿主路径，功能不减。
+- Verified on a live `0.3.0-rc.1` Host rather than only against the alpha: the settings panel renders, the 12 models under the provider expand, the seven effort levels and the per-model compaction ratios inside a model card are editable and report "saved", and the console carries no error from this plugin. The only break on that line is the removal of `@deepseek-ai/dsh-client-ui-rewind`, which this plugin does not touch. One difference worth recording: the `0.3.0` Client Service catalogue is down to `layout`, `locale`, `sessions`, `slots`, `theme`, `timer`, `uiWorkspace` and `workspaces`, so the optional `ctx.configForms` this plugin probes is no longer provided — a designed degradation, where an absent face leaves `formFor` off and every save goes through `remote.settings`, the path a pre-0.1.7 host already used, with no loss of function.
+
+- 버전 맵에 `0.2.3` 윈도우(`0.2.3-0` ~ `<0.2.4-0`)를 추가하여 `0.2.3-alpha.1` / `0.2.3-alpha.2`를 포함했습니다. 이 라인은 vendored cordis를 `4.1.0`에서 `4.2.0-alpha.1`로 올립니다: `ctx.root`가 심볼 키 `ctx[Context.root]`로 바뀌고, `Fiber`는 더 이상 `Context.intercept`를 직접 시딩하지 않으며, `EventsService`는 오류 메시지에 이벤트 이름을 붙입니다. 이 플러그인은 그중 어느 것도 사용하지 않습니다 — apply된 context에서 `settings`, `fiber`, `get`, `inject`, `timeout`, `on`, `effect`만 읽고, `inject`는 문자열 배열로 선언합니다. DSH 측에서 이 플러그인이 읽는 면은 변경되지 않았거나 추가만 되었습니다: `plugin-compatibility`는 `0.2.2-rc.5`와 바이트 단위로 동일(설치 게이트 불변), `settings`는 내부 한 줄만 변경, `client/ui-slots`는 선택적 `module` 필드 추가, `client/ui-settings`는 선택적 owner props 타입 추가, `client/store`는 catch 바인딩 하나를 이름만 변경했습니다. pi-ai의 `compatProfile`과 모든 `COMPAT_GATE`는 변경되지 않아 편집 가능한 18개 필드는 그대로입니다.
+
 ## [0.4.2] - 2026-11-11
 
 ### 新增 / Added

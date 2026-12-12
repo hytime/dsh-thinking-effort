@@ -45,7 +45,7 @@ The version map applies these gateway capability rules:
 
 | DSH range | Gateway compat fields | Takeover transport |
 | --- | --- | --- |
-| `0.1.7-alpha.1` to `<0.2.3-0` | All 18 fields when exposed by the DSH schema | Optional |
+| `0.1.7-alpha.1` to `<0.3.1-0` | All 18 fields when exposed by the DSH schema | Optional |
 
 From `0.1.7-alpha.1` onward, field availability follows the runtime schema.
 DSH `0.1.0-rc.8` and later supported ranges follow the field availability shown above. The UI does not show fields that the runtime schema does not expose. If the optional transport is absent or disabled, no takeover is applied.
@@ -253,7 +253,7 @@ dsh plugin --profile <profile> add @hytime/dsh-thinking-effort
 Install the current release explicitly:
 
 ```bash
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.2
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.3
 ```
 
 The official CLI updates the profile dependency, lockfile, and `dsh.profile.bundles` automatically. Do not add a manual YAML row.
@@ -269,7 +269,7 @@ dsh plugin --profile <profile> update @hytime/dsh-thinking-effort
 Upgrade to a specific version:
 
 ```bash
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.2
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.3
 ```
 
 Restart DSH for host changes and refresh the Web page for client changes.
@@ -287,7 +287,7 @@ If the old dependency still exists, use the official commands:
 
 ```bash
 dsh plugin --profile <profile> remove dsh-thinking-effort
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.2
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.3
 ```
 
 If the dependency was removed by another tool but the old bundle remains, inspect the composed profile:
@@ -301,7 +301,7 @@ If it still contains `name: dsh-thinking-effort`, find the old GitHub commit in 
 ```bash
 dsh plugin --profile <profile> add github:hytime/dsh-thinking-effort#<old-commit>
 dsh plugin --profile <profile> remove dsh-thinking-effort
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.2
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.3
 ```
 
 Do not add the old package name to a new bundle list.
@@ -316,7 +316,7 @@ grep -n "@hytime/dsh-thinking-effort" \
 node -p "require('${DSH_HOME:-$HOME/.dsh}/profiles/<profile>/node_modules/@hytime/dsh-thinking-effort/package.json').version"
 ```
 
-The version must be `0.4.2` for this release.
+The version must be `0.4.3` for this release.
 
 ## Japanese and Korean support status
 

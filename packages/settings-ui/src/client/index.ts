@@ -55,6 +55,14 @@ function hasLanguage(locale: ClientLocale, id: string): boolean {
  * mounted, and keeps `configForms` out of the static `inject` array — a
  * declared-but-missing service parks the whole fiber.
  *
+ * DSH 0.3.0 stopped providing the service: its Client Service catalogue holds
+ * only `layout`, `locale`, `sessions`, `slots`, `theme`, `timer`, `uiWorkspace`
+ * and `workspaces`. That is a supported state, not a break — an absent face
+ * leaves `formFor` off the built `SettingsApi`, and every save then goes through
+ * `remote.settings`, which is the transport this plugin used before 0.1.7
+ * existed. Verified on 0.3.0-rc.1: the panel renders, a model card opens, and an
+ * edit reports "saved" with no console error.
+ *
  * @param context - The client context whose service table is re-read per call.
  * @returns A `ConfigFormsService` face that is never itself `undefined`; `get`
  *   answers `undefined` while the real service has not been provided yet.

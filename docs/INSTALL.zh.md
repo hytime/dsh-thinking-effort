@@ -51,7 +51,7 @@ version-map 按以下规则判断网关能力：
 
 | DSH 范围 | Gateway compat 字段 | Takeover transport |
 | --- | --- | --- |
-| `0.1.7-alpha.1` 至 `<0.2.3-0` | schema 暴露时支持全部 18 个字段 | 可选 |
+| `0.1.7-alpha.1` 至 `<0.3.1-0` | schema 暴露时支持全部 18 个字段 | 可选 |
 
 从 DSH `0.1.0-rc.8` 起，后续支持范围均以运行时 schema 暴露为准。
 运行时 schema 没有暴露的字段不会在界面中显示。可选 transport 未安装或未启用时，不会执行 takeover。
@@ -263,7 +263,7 @@ dsh plugin --profile <profile> add @hytime/dsh-thinking-effort
 安装指定版本：
 
 ```bash
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.2
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.3
 ```
 
 官方 CLI 会自动完成以下工作：
@@ -293,7 +293,7 @@ dsh plugin --profile <profile> update @hytime/dsh-thinking-effort
 升级到指定版本：
 
 ```bash
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.2
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.3
 ```
 
 升级后重新执行验证步骤。宿主侧代码需要重启 DSH；浏览器侧代码需要刷新 Web 页面。
@@ -313,7 +313,7 @@ github:hytime/dsh-thinking-effort
 
 ```bash
 dsh plugin --profile <profile> remove dsh-thinking-effort
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.2
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.3
 ```
 
 ### 3.2 旧依赖已被移除，但旧 bundle 残留
@@ -342,7 +342,7 @@ grep -n "dsh-thinking-effort" \
 ```bash
 dsh plugin --profile <profile> add github:hytime/dsh-thinking-effort#<old-commit>
 dsh plugin --profile <profile> remove dsh-thinking-effort
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.2
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.3
 ```
 
 这一步的目的不是继续使用旧插件，而是让官方 CLI 识别旧依赖并自动删除残留 bundle。不要手工把旧包名重新写入新的 bundle 列表。

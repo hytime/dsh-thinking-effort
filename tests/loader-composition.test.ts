@@ -1181,7 +1181,7 @@ describe('compatibility documentation and root validation', () => {
     // documented boundary is the floor the plugin installs on and the exclusive
     // bound past which the map stops answering.
     { name: 'supported capability floor', pattern: /0\.1\.7-alpha\.1/ },
-    { name: 'capability upper bound', pattern: /0\.2\.3-0/ },
+    { name: 'capability upper bound', pattern: /0\.3\.1-0/ },
     { name: 'Auto reset semantics', pattern: /Auto[^\n]*(?:unset|取消|恢复|復元|복원)/i },
     {
       name: 'optional takeover semantics',
@@ -1332,7 +1332,7 @@ describe('published package composition', () => {
   it('exposes built Host and Client artifacts with declarations', () => {
     const manifest = readPackage()
 
-    expect(manifest.version).toBe('0.4.2')
+    expect(manifest.version).toBe('0.4.3')
     expect(manifest.packageManager).toBe('pnpm@11.7.0')
     expect(manifest.main).toBe('./lib/index.js')
     // `rootDir` is the repository root so that `packages/*` emit declarations
@@ -1449,7 +1449,7 @@ integrationDescribe('official DSH loader composition', () => {
     const installedDir = join(profile, 'node_modules', '@hytime', 'dsh-thinking-effort')
     const installedManifest = JSON.parse(readFileSync(join(installedDir, 'package.json'), 'utf8')) as PackageManifest
     expect(installedManifest.name).toBe('@hytime/dsh-thinking-effort')
-    expect(installedManifest.version).toBe('0.4.2')
+    expect(installedManifest.version).toBe('0.4.3')
 
     const hostEntry = join(installedDir, 'lib', 'index.js')
     const clientEntry = join(installedDir, 'lib', 'client.js')

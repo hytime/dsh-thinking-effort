@@ -837,11 +837,13 @@ describe('client registration', () => {
     // path rather than the runtime fallback.
     expect(resolveTakeoverProviders({ version: '0.1.7-alpha.1', runtimeProfile: 'modern', descriptorSchema: fullSchema, piAi })).toEqual(['local'])
     expect(resolveTakeoverProviders({ version: '0.2.0-rc.2', runtimeProfile: 'modern', descriptorSchema: fullSchema, piAi })).toEqual(['local'])
+    // The newest mapped line takes the mapped path too, not the fallback.
+    expect(resolveTakeoverProviders({ version: '0.3.0-alpha.1', runtimeProfile: 'modern', descriptorSchema: fullSchema, piAi })).toEqual(['local'])
     // An unmapped newer version falls back to what the host actually reports.
-    expect(resolveTakeoverProviders({ version: '0.3.0', runtimeProfile: 'modern', descriptorSchema: fullSchema, piAi })).toEqual(['local'])
+    expect(resolveTakeoverProviders({ version: '0.3.1-0', runtimeProfile: 'modern', descriptorSchema: fullSchema, piAi })).toEqual(['local'])
     // The fallback still fails closed without a capable profile or schema.
-    expect(resolveTakeoverProviders({ version: '0.3.0', runtimeProfile: 'unknown', descriptorSchema: fullSchema, piAi })).toEqual([])
-    expect(resolveTakeoverProviders({ version: '0.3.0', runtimeProfile: 'modern', descriptorSchema: { properties: { providers: { additionalProperties: { properties: { compat: { properties: {} } } } } } }, piAi })).toEqual([])
+    expect(resolveTakeoverProviders({ version: '0.3.1-0', runtimeProfile: 'unknown', descriptorSchema: fullSchema, piAi })).toEqual([])
+    expect(resolveTakeoverProviders({ version: '0.3.1-0', runtimeProfile: 'modern', descriptorSchema: { properties: { providers: { additionalProperties: { properties: { compat: { properties: {} } } } } } }, piAi })).toEqual([])
     // Invalid version metadata never falls back.
     expect(resolveTakeoverProviders({ version: 42, runtimeProfile: 'modern', descriptorSchema: fullSchema, piAi })).toEqual([])
   })
