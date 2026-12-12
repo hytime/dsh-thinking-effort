@@ -1,6 +1,13 @@
 packages:
   - 'packages/*'
 
+# `@deepseek-ai/dsh` is an optional peer, not a dependency: the plugin resolves
+# it through the Host at runtime and imports nothing from it. Auto-installing it
+# pulled the whole DSH dependency tree into `node_modules`, which is what the
+# audit gate then reported — 13 advisories, all inside packages this plugin never
+# ships. Keeping it out is also what the published manifest already says.
+autoInstallPeers: false
+
 allowBuilds:
   '@deepseek-ai/dsh-subprocess-local': true
   '@google/genai': true
