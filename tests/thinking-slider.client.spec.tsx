@@ -615,3 +615,68 @@ describe('session projection gaps', () => {
     for (const cleanup of disposers) cleanup()
   })
 })
+
+/**
+ * Issue #84: this seat wins the SINGLE `conversation.input.model` slot, so the
+ * shipped selector stops rendering and its child slots lose their render site.
+ * Declaring the children is half the fix; forwarding them into this menu is the
+ * other half, and these assertions cover the second.
+ */
+describe('child-slot forwarding', () => {
+  const current = { provider: 'custom', model: 'session-model', reasoningEffort: 'high' }
+  const efforts = ['off', 'high', 'max'].map(id => ({ id, name: id }))
+
+  function seatFace() {
+    const raw = createSnapshotStore(state({ current, pending: null, groups: [{ id: 'custom', name: 'Custom', models: [
+      { id: 'session-model', name: 'Session model', reasoning: { efforts } },
+    ] }] }))
+    const projected = createSnapshotStore<unknown>({ lastUsed: null, next: current })
+    const controller = { store: raw, load: async () => {}, select: async () => ({ ok: true }) }
+    const owner = { effect: (callback: () => () => void) => { callback() } }
+    const binding = { session: { projections: { faceOf: () => projected } } }
+    const context = {
+      get: () => ({ binding: () => binding, scope: () => owner }),
+      effect: owner.effect,
+      on: () => {},
+    } as unknown as ClientContext
+    return createModelDirectoryFaceResolver(context, { directoryFor: () => controller })('session')
+  }
+
+  function openModelMenu(container: HTMLDivElement): void {
+    openPanel(container)
+    const trigger = container.querySelector('[data-seat-model-row] button') as HTMLButtonElement
+    expect(trigger).not.toBeNull()
+    act(() => { trigger.click() })
+    expect(container.querySelector('[data-seat-model-menu]')).not.toBeNull()
+  }
+
+  it('renders whatever the options dispatcher returns', () => {
+    let asked = 0
+    const { container, root } = renderSeat({
+      ...seatFace(),
+      t,
+      slots: {
+        options: () => {
+          asked += 1
+          return createElement('button', { type: 'button', role: 'switch', 'data-test-forwarded': 'true' }, 'Agent Team')
+        },
+        pane: () => null,
+      },
+    })
+    openModelMenu(container)
+    const forwarded = container.querySelector('[data-test-forwarded]')
+    expect(forwarded).not.toBeNull()
+    expect(forwarded?.textContent).toBe('Agent Team')
+    expect(asked).toBeGreaterThan(0)
+    dispose(root, container)
+  })
+
+  it('renders its own controls when no dispatcher is supplied', () => {
+    // A host that predates the child declarations passes no bridge; the menu then
+    // carries its own rows only, which is the pre-fix behaviour rather than a crash.
+    const { container, root } = renderSeat({ ...seatFace(), t })
+    openModelMenu(container)
+    expect(container.querySelector('[data-seat-model-search]')).not.toBeNull()
+    dispose(root, container)
+  })
+})

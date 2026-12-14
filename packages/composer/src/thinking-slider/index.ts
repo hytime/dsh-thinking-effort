@@ -18,10 +18,11 @@
  * inject-free read face).
  */
 import { createElement } from 'react'
+import type { ReactNode } from 'react'
 import { LOCALE_NS, asModelDirectories, createModelDirectoryFaceResolver, hasSessionRemote, modelDirectoryCompatibility, registerComponentSlot } from '@hytime/dsh-plugin-kit'
 import type { ClientContext, ClientLocale, ClientSlots, ComponentSwitchStore, Translation } from '@hytime/dsh-plugin-kit'
 import { Slider } from './slider.js'
-import type { ModelDirectoryState, ModelSelection } from './slider.js'
+import type { ModelDirectoryState, ModelSelection, SliderSlotBridge } from './slider.js'
 
 /**
  * Re-exported for callers that reach the session-remote probe through this
@@ -60,6 +61,63 @@ export interface ComposerSeatInjected {
   readonly directory: Readonly<{ getSnapshot(): ModelDirectoryState; subscribe(fn: () => void): () => void }>
   readonly load: () => void
   readonly select: (selection: ModelSelection) => Promise<boolean>
+}
+
+/**
+ * The child slots this seat must render, matching what the shipped selector
+ * declares for the slot this seat wins.
+ *
+ * `conversation.input.model` is a SINGLE slot: the shipped selector only stops
+ * rendering, it does not unregister, so its children stay declared under its own
+ * name. Re-declaring them here is what gives this seat the same child share the
+ * shipped one had, and the render function forwards them into this menu. Without
+ * that, every entry appended to `conversation.input.model.options` — Agent Team's
+ * session switch among them — stays registered and silently disappears.
+ */
+const SEAT_CHILDREN = {
+  'conversation.input.model.label': { kind: 'single', scope: 'session', inline: true },
+  'conversation.input.model.options': { kind: 'list', scope: 'session' },
+  'conversation.input.model.pane': { kind: 'keyed', scope: 'session' },
+} as const
+
+/**
+ * The child-slot dispatcher the slot layer injects for a declared child set.
+ *
+ * Supplied as a prop named `renderSlot`, narrowed to the entry's declared
+ * children. Typed structurally here because this package does not depend on the
+ * official slot types.
+ */
+interface SeatRenderSlotProps {
+  readonly renderSlot?: (key: string, owner: unknown, opts?: unknown) => ReactNode
+}
+
+export type ComposerSeatProps = ComposerSeatInjected
+  & SeatRenderSlotProps
+  & { readonly locked?: boolean; readonly t?: Translation }
+
+/**
+ * Adapt the injected dispatcher to the two calls this menu makes.
+ *
+ * `options` carries the owner share the shipped menu passes at that site, so an
+ * entry reading `locked`/`dismiss`/`reportFailure` behaves as it does under the
+ * shipped selector. `pane` is forwarded for keyed consumers, but this menu shows
+ * no detail pane of its own, so a pane's own navigation is left to its entry.
+ *
+ * @param props - the seat's render props.
+ * @returns the bridge, or `undefined` when the host predates the declarations.
+ */
+function seatSlotBridge(props: ComposerSeatProps): SliderSlotBridge | undefined {
+  const render = props.renderSlot
+  if (typeof render !== 'function') return undefined
+  const controls = {
+    locked: props.locked === true,
+    dismiss: () => undefined,
+    reportFailure: () => undefined,
+  }
+  return {
+    options: () => render('conversation.input.model.options', controls) as ReactNode,
+    pane: (key: string) => render('conversation.input.model.pane', controls, { key }) as ReactNode,
+  }
 }
 
 /**
@@ -103,14 +161,16 @@ export function apply(context: ClientContext, switches?: ComponentSwitchStore): 
             name: SEAT_NAME,
             priority: SEAT_PRIORITY,
             locale: LOCALE_NS,
+            children: SEAT_CHILDREN,
             inject: (sessionId: string) => resolveFace(sessionId),
           },
-          (props: ComposerSeatInjected & { readonly locked?: boolean; readonly t: Translation }) => createElement(Slider, {
+          (props: ComposerSeatProps) => createElement(Slider, {
             directory: props.directory,
             load: props.load,
             select: props.select,
             locked: props.locked,
             t: props.t ?? translate,
+            slots: seatSlotBridge(props),
           }),
         )))
       },
