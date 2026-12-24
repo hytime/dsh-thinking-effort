@@ -221,6 +221,58 @@ const versionRanges: readonly VersionRange[] = [
       takeoverTransport: 'optional',
     },
   },
+  {
+    // The 0.4.0 line. Verified through `0.4.0-alpha.1`; the bound is the first
+    // release of the next minor line (`0.4.1-0`), so the whole `0.4.0` line and
+    // its prereleases resolve here.
+    //
+    // This is a MINOR bump whose vendor step moves cordis `4.2.1` →
+    // `4.2.2-alpha.3`. That cordis release changes the separator for
+    // associated service keys from `.` to `:` (`remote.session` →
+    // `remote:session`, `connection.authentication` → `connection:authentication`,
+    // `uiSession.sessionStatus` → `uiSession:sessionStatus`) and keeps a
+    // temporary compatibility layer (patch P19) that silently normalizes `.`
+    // to `:` on every service-key surface this plugin uses — `inject`,
+    // `ctx.get()`, `ctx.set()`, `ctx.provide()`, `ctx.isolate()`,
+    // `ctx.intercept()` — so the plugin's dot-form reads keep resolving.
+    //
+    // What the compatibility layer does NOT normalize is the name carried by
+    // the `internal/service` event: `ReflectService.notify` maps every name
+    // through `normalizeServiceName` before emitting, so a listener comparing
+    // `serviceName === 'remote.settings'` no longer matches once the service
+    // is provided under `remote:settings`. This plugin has two such listeners
+    // (`settings-ui` mounts the settings slot and composer registers the seat
+    // on late service arrival); they are updated in the same change to accept
+    // both spellings, which is what the 0.4.0 window relies on.
+    //
+    // Everything else this plugin reads is unchanged or additively extended:
+    //
+    // - `plugin-compatibility` (the `engines.dsh` install gate) is
+    //   byte-identical to `0.3.0-rc.4`.
+    // - `settings`, `client/store`, `client/ui-slots` are byte-identical.
+    // - `api/settings-controller` adds optional `auxiliarySlots` /
+    //   `auxiliaryAutomatic` fields to the model catalog; nothing existing
+    //   changes shape.
+    // - `client/ui-settings`'s slot contract changes comments only.
+    // - `llm-pi-ai`'s `index.ts` changes comments only; the `COMPLETIONS`
+    //   gate keeps offering the same 18 fields, adding only two fields this
+    //   plugin does not map (`thinkingConfig`, `requiresToolCallId`).
+    // - `boot/app-boot` adds `credentials` to the required services and a
+    //   telemetry opt-out helper — neither is read by this plugin.
+    // - `client/connection`, `client/locale`, `api/remotes` are either
+    //   additive (new auxiliary-model event/namespace) or unrelated.
+    minimum: '0.4.0-0',
+    maximumExclusive: '0.4.1-0',
+    capabilities: {
+      settingsTransport: 'modern',
+      settingsApi: 'remote.settings',
+      settingsModel: 'entry-config',
+      baseModelFields: completeBaseModelFields,
+      gatewayCompatFields: ALPHA3_PLUS_COMPAT_FIELDS,
+      externalLanguages: true,
+      takeoverTransport: 'optional',
+    },
+  },
 ]
 
 function comparableVersion(value: string): ComparableVersion {

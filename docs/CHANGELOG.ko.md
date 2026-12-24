@@ -10,6 +10,10 @@
 
 ## [Unreleased]
 
+### 호환성 / Compatibility
+
+- 버전 맵에 `0.4.0` 윈도우(`0.4.0-0` ~ `<0.4.1-0`)를 추가하여 `0.4.0-alpha.1`을 포함했습니다. 마이너 버전이며 vendored cordis가 `4.2.1`에서 `4.2.2-alpha.3`으로 올라갑니다: Cordis는 연결 서비스 키를 `.`에서 `:`로 변경하고(`remote.session` → `remote:session`, `connection.authentication` → `connection:authentication`, `uiSession.sessionStatus` → `uiSession:sessionStatus`), 임시 호환 레이어(patch P19)로 `inject`, `ctx.get()`, `ctx.set()`, `ctx.provide()`, `ctx.isolate()`, `ctx.intercept()` 등 모든 서비스 키 표면에서 `.`을 `:`로 조용히 정규화하므로 이 플러그인의 점 표기 읽기는 계속 해석됩니다. **다만 `internal/service` 이벤트의 `serviceName`은 `ReflectService.notify`가 발화 전에 정규화하여 콜론 형식이 되므로**, 이 플러그인의 두 곳 점 비교(`settings-ui`의 설정 슬롯 마운트, `composer`의 지연 서비스 도착 시 seat 등록)를 두 표기법 모두를 받아들이도록(`remote.settings` / `remote:settings`, `remote.session` / `remote:session`) 수정했습니다. 그 외 읽기 면은 변경 없거나 추가만입니다: `plugin-compatibility`(설치 게이트)와 `settings`, `client/store`, `client/ui-slots`는 `0.3.0-rc.4`와 바이트 단위로 동일하고, `api/settings-controller`는 모델 카탈로그에 선택적 `auxiliarySlots`/`auxiliaryAutomatic`을 추가하며, `client/ui-settings` 슬롯 계약은 주석만 변경, `llm-pi-ai`의 `index.ts`는 주석만 변경이고 `COMPLETIONS` 게이트는 동일한 18개 필드를 계속 제공합니다(이 플러그인이 매핑하지 않는 `thinkingConfig`, `requiresToolCallId`만 추가). `boot/app-boot`는 `credentials`를 필수 서비스로 추가하고 telemetry 헬퍼를 추가하지만 이 플러그인은 읽지 않습니다.
+
 ## [0.4.3] - 2026-12-12
 
 - 버전 맵에 `0.3.0` 윈도우(`0.3.0-0` ~ `<0.3.1-0`)를 추가하여 `0.3.0-alpha.1`을 포함했습니다. 마이너 버전이지만 이 플러그인이 읽는 면은 움직이지 않았습니다: `plugin-compatibility`(`engines.dsh` 설치 게이트)는 `0.2.3-alpha.4`와 바이트 단위로 동일하고, vendored cordis는 `4.2.0-alpha.3`에서 `4.2.0-alpha.4`로 올라가지만 **소스 변경 없음**(매니페스트 버전만), `settings`는 JSDoc 주석 한 곳만 변경, `llm-pi-ai`의 `index.ts`는 미변경이므로 `compatProfile`과 모든 `COMPAT_GATE`가 이 플러그인이 매핑하는 18개 필드를 계속 제공합니다. `client/store`, `client/ui-slots`, `client/ui-settings`, `boot/app-boot`, `api/settings-controller`는 모두 바이트 단위로 동일합니다. pi-ai catalog 변경 한 가지를 언급합니다: `supportsMidConvoSystemMessages`와 `supportsMidConvoToolChanges`의 기본 정책이 `withhold`에서 `offer`로 바뀝니다. 둘 다 이 플러그인의 편집 가능 집합에 없어 18개 필드에는 영향이 없지만, 향후 노출하려면 명시적으로 추가해야 합니다.

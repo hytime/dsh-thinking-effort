@@ -10,6 +10,10 @@
 
 ## [Unreleased]
 
+### 互換性 / Compatibility
+
+- バージョンマップに `0.4.0` ウィンドウ（`0.4.0-0` から `<0.4.1-0`）を追加し、`0.4.0-alpha.1` を対象にしました。マイナーバージョンで、vendored cordis が `4.2.1` から `4.2.2-alpha.3` へ上がります：Cordis は関連サービスキーを `.` から `:` に変更（`remote.session` → `remote:session`、`connection.authentication` → `connection:authentication`、`uiSession.sessionStatus` → `uiSession:sessionStatus`）し、一時的な互換層（patch P19）で `inject`、`ctx.get()`、`ctx.set()`、`ctx.provide()`、`ctx.isolate()`、`ctx.intercept()` などのすべてのサービスキー表面で `.` を `:` にサイレント正規化するため、本プラグインのドット形式の読み取りは引き続き解決されます。**ただし `internal/service` イベントの `serviceName` は `ReflectService.notify` が発火前に正規化してコロン形式になる**ため、本プラグインの 2 か所のドット比較（`settings-ui` の設定スロット登録、`composer` の遅延サービス到着時の seat 登録）は両方の綴り（`remote.settings` / `remote:settings`、`remote.session` / `remote:session`）を受け付けるよう更新しました。その他の読み取り面は未変更または追加のみです：`plugin-compatibility`（インストール判定）および `settings`、`client/store`、`client/ui-slots` は `0.3.0-rc.4` とバイト単位で同一、`api/settings-controller` はモデルカタログに任意の `auxiliarySlots`/`auxiliaryAutomatic` を追加、`client/ui-settings` のスロット契約はコメントのみ変更、`llm-pi-ai` の `index.ts` はコメントのみ変更で `COMPLETIONS` ゲートは同じ 18 フィールドを提供し続けます（本プラグインがマップしない `thinkingConfig`、`requiresToolCallId` を追加するのみ）、`boot/app-boot` は `credentials` を必須サービスに加え telemetry ヘルパーを追加しますが本プラグインは読みません。
+
 ## [0.4.3] - 2026-12-12
 
 - バージョンマップに `0.3.0` ウィンドウ（`0.3.0-0` から `<0.3.1-0`）を追加し、`0.3.0-alpha.1` を対象にしました。マイナーバージョンですが、本プラグインが読む面は動いていません：`plugin-compatibility`（`engines.dsh` インストール判定）は `0.2.3-alpha.4` とバイト単位で同一、vendored cordis は `4.2.0-alpha.3` から `4.2.0-alpha.4` へ上がりますが**ソース変更なし**（マニフェストのバージョンのみ）、`settings` は JSDoc コメント 1 箇所のみ、`llm-pi-ai` の `index.ts` は未変更のため `compatProfile` とすべての `COMPAT_GATE` は本プラグインがマップする 18 フィールドを提供し続けます。`client/store`、`client/ui-slots`、`client/ui-settings`、`boot/app-boot`、`api/settings-controller` はいずれもバイト単位で同一です。pi-ai catalog の変更 1 点に言及します：`supportsMidConvoSystemMessages` と `supportsMidConvoToolChanges` の既定方針が `withhold` から `offer` へ変わります。どちらも本プラグインの編集可能集合には含まれないため 18 フィールドに影響はありませんが、将来公開するなら明示的に追加する必要があります。

@@ -181,6 +181,10 @@ export function apply(context: ClientContext, switches?: ComponentSwitchStore): 
   // appear after this package's apply; probe now and retry on service updates.
   registerWhenReady()
   context.on('internal/service', (serviceName) => {
-    if (serviceName === 'modelDirectories' || serviceName === 'remote.session') registerWhenReady()
+    // Cordis 4.2.2+ names associated services with `:` and normalizes the
+    // `internal/service` payload the same way, so a `remote.session` listener
+    // must accept `remote:session` too.
+    if (serviceName === 'modelDirectories'
+      || serviceName === 'remote.session' || serviceName === 'remote:session') registerWhenReady()
   })
 }
