@@ -12,10 +12,14 @@
  */
 import { mark } from '@hytime/dsh-plugin-kit/host'
 import { installSettingsWatcher } from '@hytime/dsh-feature-levels'
+import { withTimerService } from '@hytime/dsh-plugin-kit'
 import type { HostContext } from '@hytime/dsh-plugin-kit'
 
 export const name = '@hytime/dsh-thinking-effort'
-export const inject = ['settings', 'timer'] as const
+// `timer` is deliberately NOT in the static list: cordis 4.3.0 moved the
+// built-in timer to `std:timer`, and a static `inject: ['timer']` parks this
+// whole entry on those hosts. `apply` resolves the key the host actually has.
+export const inject = ['settings'] as const
 
 /**
  * The Loader entry's config schema. DSH 0.1.7 derives the settings form from
@@ -25,5 +29,5 @@ export { Config } from '@hytime/dsh-feature-levels'
 
 export function apply(ctx: HostContext): void {
   mark('apply')
-  installSettingsWatcher(ctx)
+  withTimerService(ctx, (scope) => installSettingsWatcher(scope))
 }

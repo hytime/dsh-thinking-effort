@@ -222,7 +222,7 @@ const versionRanges: readonly VersionRange[] = [
     },
   },
   {
-    // The 0.4.0 line. Verified through `0.4.0-alpha.1`; the bound is the first
+    // The 0.4.0 line. Verified through `0.4.0-rc.1`; the bound is the first
     // release of the next minor line (`0.4.1-0`), so the whole `0.4.0` line and
     // its prereleases resolve here.
     //
@@ -235,6 +235,18 @@ const versionRanges: readonly VersionRange[] = [
     // to `:` on every service-key surface this plugin uses — `inject`,
     // `ctx.get()`, `ctx.set()`, `ctx.provide()`, `ctx.isolate()`,
     // `ctx.intercept()` — so the plugin's dot-form reads keep resolving.
+    //
+    // `0.4.0-alpha.2` (cordis `4.2.2-alpha.4`) is a second, separate break on
+    // that line: the built-in timer service moves from the plain `timer` key
+    // into the `std` namespace as `std:timer` (upgrade guide
+    // `cordis-std-timer`; `root.get('timer')` becomes `undefined`). Cordis
+    // activates a fiber only when EVERY statically declared service exists, so
+    // the entries that had `inject: [..., 'timer']` would have been parked on
+    // 0.4.0-alpha.2 and later. Those entries now resolve the timer key at
+    // runtime (`withTimerService` in `@hytime/dsh-plugin-kit`): they drop the
+    // static `timer`, inject `std:timer` and `timer` dynamically, and run on
+    // whichever one resolves first. The remaining keys (`settings`, `llm`) did
+    // not move.
     //
     // What the compatibility layer does NOT normalize is the name carried by
     // the `internal/service` event: `ReflectService.notify` maps every name
