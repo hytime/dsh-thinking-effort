@@ -10,6 +10,14 @@
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-30
+
+### 依存関係とビルド / Dependencies and build
+
+- CI の `pnpm audit --audit-level=high` ゲートを通すため、pnpm の依存関係オーバーライドを引き上げました：`vite` を `7.3.7` から `7.3.8` へ（GHSA-p4f5-76q4-ffq7 の critical、開発サーバー経由のリモートコード実行を修正）、新たに `parse5` を `8.1.1` に固定（GHSA-wp8c-jm64-5g84 の high、不正な下位サロゲートペアによるサービス拒否を修正）。いずれも開発依存ツリー（`vitest` → `vite`、`jsdom` → `parse5`）にのみ存在し、公開パッケージの実行時依存には影響しません。`pnpm audit --audit-level=high` は現在 0 件です。
+- `dev` 上の CI はこの audit ゲートのみで失敗していました（他のチェックはすべて通過）。同じ audit ステップを含む `main` の公開ワークフローを通すため、本リリースに修正を含めます。
+
+
 ### 互換性 / Compatibility
 
 - バージョンマップに `0.4.1` ウィンドウ（`0.4.1-0` から `<0.4.2-0`）を追加し、`0.4.1-alpha.1` を対象にしました。マイナーバージョンで、vendored cordis が `4.3.0` から `4.3.1-alpha.1` へ上がり、ファイバーのアイデンティティと生存判定を改名しました（`fiber.uid` → `fiber.id`、`state === ACTIVE` → `isReady`、`isDisposed` を新設）。また `ctx.plugin()` の役割を担う `ctx.use()` を追加しました（旧名は非推奨エイリアスとして残ります）。本プラグインが呼ぶ `ctx.get`、`ctx.inject`、`ctx.effect`、`ctx.on`、`ctx.timeout` の形と意味は変わらず、`std:timer` キーも再度は移動していません。DSH 側の読み取り面は未変更または cordis 内部の改名のみです：`plugin-compatibility`（インストール判定）は `0.4.0-rc.2` とバイト単位で同一、`settings` の 8 行は `fiber.state → !fiber.isReady` と `fiber.uid → fiber.id`（本プラグインは読まない）、`llm-pi-ai` の `catalog.ts` / `index.ts` は未変更（`compatProfile` と全 `COMPAT_GATE` が同じ 18 フィールドを提供）、`client/ui-slots`・`client/store` はバイト単位で同一、`api/settings-controller`・`api/remotes`・`client/connection`・`client/locale`・`client/ui-model-selection`・`boot/app-boot` の変更は同じ cordis の生存判定・プラグイン名の改名です。`0.4.1-alpha.1` で追加された 17 本のアップグレードガイドはいずれも本プラグインの使うインターフェースに触れていません。
