@@ -285,6 +285,57 @@ const versionRanges: readonly VersionRange[] = [
       takeoverTransport: 'optional',
     },
   },
+  {
+    // The 0.4.1 line. Verified through `0.4.1-alpha.1`; the bound is the first
+    // release of the next minor line (`0.4.2-0`), so the whole `0.4.1` line and
+    // its prereleases resolve here.
+    //
+    // A MINOR bump whose vendor step moves cordis `4.3.0` → `4.3.1-alpha.1`.
+    // That cordis release renames fibre identity and liveness (`fiber.uid` →
+    // `fiber.id`, `state === ACTIVE` → `isReady`, `isDisposed`) and adds
+    // `ctx.use()` for what `ctx.plugin()` did. The old names stay as
+    // deprecated aliases (`plugin`, `uid`, `assertActive`), and everything
+    // this plugin calls — `ctx.get`, `ctx.inject`, `ctx.effect`, `ctx.on`,
+    // `ctx.timeout` — is unchanged in shape and semantics. The `std:timer`
+    // key this plugin resolves at runtime also did not move again.
+    //
+    // The DSH surfaces this plugin reads are either unchanged or renames of
+    // the same internal shape:
+    //
+    // - `plugin-compatibility` (the `engines.dsh` install gate) is
+    //   byte-identical to `0.4.0-rc.2`, and so is `0.4.0-rc.2` to `rc.1`.
+    // - `settings` changes 8 lines: `fiber.state !== ACTIVE` → `!fiber.isReady`
+    //   and `fiber.uid` → `fiber.id` inside the service. This plugin never
+    //   reads those fields; the controller, `configForms` and descriptor shapes
+    //   are untouched.
+    // - `llm-pi-ai`'s `catalog.ts` and `index.ts` are unchanged, so
+    //   `compatProfile` and every `COMPAT_GATE` keep offering the 18 fields this
+    //   plugin maps. `login.ts` and `registry.ts` change 4 lines each.
+    // - `client/ui-slots` and `client/store` are byte-identical.
+    // - `api/settings-controller`, `api/remotes`, `client/connection`,
+    //   `client/locale`, `client/ui-model-selection` are cordis-internal
+    //   `fiber.uid`/`ctx.plugin` → `isDisposed`/`ctx.use` renames (plus an
+    //   optional auxiliary-model field and a developer-tools setting).
+    // - `boot/app-boot` swaps the same cordis liveness names and adds a
+    //   `group-row` helper; neither is read by this plugin.
+    //
+    // Of the 17 upgrade guides added in `0.4.1-alpha.1`, none touches a
+    // surface this plugin consumes. `cordis-fiber-*` concerns code that
+    // inspects `fiber.uid`/`state` or aborts on `fiber.signal`; the upgrade
+    // guides about agent presets, the model catalog, credentials, schedules
+    // and workspace paths concern other consumers.
+    minimum: '0.4.1-0',
+    maximumExclusive: '0.4.2-0',
+    capabilities: {
+      settingsTransport: 'modern',
+      settingsApi: 'remote.settings',
+      settingsModel: 'entry-config',
+      baseModelFields: completeBaseModelFields,
+      gatewayCompatFields: ALPHA3_PLUS_COMPAT_FIELDS,
+      externalLanguages: true,
+      takeoverTransport: 'optional',
+    },
+  },
 ]
 
 function comparableVersion(value: string): ComparableVersion {
