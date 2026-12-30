@@ -317,6 +317,8 @@ describe('client registration through the guarded context', () => {
       mutate: vi.fn(),
     }
     for (const listener of listeners) listener('remote.settings')
+    // Cordis 4.2.2+ normalizes the internal/service payload to the colon form.
+    for (const listener of listeners) listener('remote:settings')
 
     expect(registrations).toHaveLength(2)
     expect(registrations[0]?.descriptor).toMatchObject({
@@ -838,12 +840,12 @@ describe('client registration', () => {
     expect(resolveTakeoverProviders({ version: '0.1.7-alpha.1', runtimeProfile: 'modern', descriptorSchema: fullSchema, piAi })).toEqual(['local'])
     expect(resolveTakeoverProviders({ version: '0.2.0-rc.2', runtimeProfile: 'modern', descriptorSchema: fullSchema, piAi })).toEqual(['local'])
     // The newest mapped line takes the mapped path too, not the fallback.
-    expect(resolveTakeoverProviders({ version: '0.3.0-alpha.1', runtimeProfile: 'modern', descriptorSchema: fullSchema, piAi })).toEqual(['local'])
+    expect(resolveTakeoverProviders({ version: '0.4.1-alpha.1', runtimeProfile: 'modern', descriptorSchema: fullSchema, piAi })).toEqual(['local'])
     // An unmapped newer version falls back to what the host actually reports.
-    expect(resolveTakeoverProviders({ version: '0.3.1-0', runtimeProfile: 'modern', descriptorSchema: fullSchema, piAi })).toEqual(['local'])
+    expect(resolveTakeoverProviders({ version: '0.4.2-0', runtimeProfile: 'modern', descriptorSchema: fullSchema, piAi })).toEqual(['local'])
     // The fallback still fails closed without a capable profile or schema.
-    expect(resolveTakeoverProviders({ version: '0.3.1-0', runtimeProfile: 'unknown', descriptorSchema: fullSchema, piAi })).toEqual([])
-    expect(resolveTakeoverProviders({ version: '0.3.1-0', runtimeProfile: 'modern', descriptorSchema: { properties: { providers: { additionalProperties: { properties: { compat: { properties: {} } } } } } }, piAi })).toEqual([])
+    expect(resolveTakeoverProviders({ version: '0.4.2-0', runtimeProfile: 'unknown', descriptorSchema: fullSchema, piAi })).toEqual([])
+    expect(resolveTakeoverProviders({ version: '0.4.2-0', runtimeProfile: 'modern', descriptorSchema: { properties: { providers: { additionalProperties: { properties: { compat: { properties: {} } } } } } }, piAi })).toEqual([])
     // Invalid version metadata never falls back.
     expect(resolveTakeoverProviders({ version: 42, runtimeProfile: 'modern', descriptorSchema: fullSchema, piAi })).toEqual([])
   })
@@ -894,6 +896,24 @@ describe('client registration', () => {
       locale: LOCALE_NS,
     })
     expect(harness.slots.inject).toHaveBeenCalledWith('conversation.input.model', expect.any(Function))
+  })
+
+  it('declares the child slots it takes over, so their entries keep a render site', async () => {
+    // Issue #84: `conversation.input.model` is a SINGLE slot, so winning it makes
+    // the shipped selector inactive — and the shipped selector is what DECLARES
+    // `conversation.input.model.options` and `.pane`. A child slot whose declaring
+    // entry stopped rendering has no render site, so entries appended there stay
+    // registered and silently vanish (Agent Team's switch among them).
+    const harness = createHarness('modern')
+    apply(harness.context)
+    await flushSwitches()
+
+    const descriptor = harness.registrations[2]?.descriptor as { children?: Record<string, unknown> } | undefined
+    expect(descriptor?.children).toEqual({
+      'conversation.input.model.label': { kind: 'single', scope: 'session', inline: true },
+      'conversation.input.model.options': { kind: 'list', scope: 'session' },
+      'conversation.input.model.pane': { kind: 'keyed', scope: 'session' },
+    })
   })
 
   it('shadows the shipped model seat on purpose, so the priority must stay below 0', async () => {
@@ -1058,7 +1078,7 @@ describe('client registration', () => {
     // Announce a working settings service: mount now runs and the settings
     // mount's slots register; the seat stays absent (modelDirectories missing).
     remoteSettings = { describe: vi.fn(), mutate: vi.fn() }
-    for (const listener of listeners) listener('remote.settings')
+    for (const listener of listeners) listener('remote:settings')
 
     expect(registrations).toHaveLength(2)
     expect(registrations[0]?.descriptor?.name).toBe('settings.section')

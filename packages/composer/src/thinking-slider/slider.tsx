@@ -76,12 +76,33 @@ export interface SliderDirectory {
 }
 
 /** Seat component props provided by the optional model-directory service. */
+/**
+ * Child-slot dispatch for the menu this seat owns.
+ *
+ * `conversation.input.model` admits ONE occupant, so whoever wins it also owns the
+ * children the shipped selector used to render. Without forwarding them, every
+ * entry appended to the options list stays registered with nowhere to appear.
+ */
+export interface SliderSlotBridge {
+  /** Render the session options plugins appended to the model menu. */
+  options(): ReactNode
+  /** Render a keyed detail pane by its key. */
+  pane(key: string): ReactNode
+}
+
 export interface SliderProps {
   readonly directory: SliderDirectory
   readonly load?: () => void
   readonly select?: (selection: ModelSelection) => Promise<boolean>
   readonly locked?: boolean
   readonly t: Translation
+  /**
+   * Child-slot forwarding for this menu.
+   *
+   * Absent when a host predates the child declarations, in which case the menu
+   * simply carries no plugin options — what it did before this existed.
+   */
+  readonly slots?: SliderSlotBridge
 }
 
 const EMPTY_EFFORTS: readonly ModelReasoningEffort[] = []
@@ -132,7 +153,7 @@ function modelChoicesOf(state: ModelDirectoryState): readonly ModelChoice[] {
  * Render the composer model seat. The expanded panel presents reasoning before
  * the model row; the compact trigger preserves both model and effort labels.
  */
-export function Slider({ directory, load, select, locked = false, t }: SliderProps): ReactNode {
+export function Slider({ directory, load, select, locked = false, t, slots }: SliderProps): ReactNode {
   const state = useSyncExternalStore(
     (fn: () => void) => directory.subscribe(fn),
     () => directory.getSnapshot(),
@@ -397,6 +418,10 @@ export function Slider({ directory, load, select, locked = false, t }: SliderPro
               : null,
           )
         }),
+        // Child-slot forwarding: this seat wins the single slot, so the options
+        // other plugins append to the model menu are rendered here. Without it
+        // they stay registered and simply never appear.
+        slots === undefined ? null : slots.options(),
     )
     : null
 

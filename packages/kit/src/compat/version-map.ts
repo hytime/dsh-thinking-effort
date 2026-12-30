@@ -221,6 +221,121 @@ const versionRanges: readonly VersionRange[] = [
       takeoverTransport: 'optional',
     },
   },
+  {
+    // The 0.4.0 line. Verified through `0.4.0-rc.1`; the bound is the first
+    // release of the next minor line (`0.4.1-0`), so the whole `0.4.0` line and
+    // its prereleases resolve here.
+    //
+    // This is a MINOR bump whose vendor step moves cordis `4.2.1` →
+    // `4.2.2-alpha.3`. That cordis release changes the separator for
+    // associated service keys from `.` to `:` (`remote.session` →
+    // `remote:session`, `connection.authentication` → `connection:authentication`,
+    // `uiSession.sessionStatus` → `uiSession:sessionStatus`) and keeps a
+    // temporary compatibility layer (patch P19) that silently normalizes `.`
+    // to `:` on every service-key surface this plugin uses — `inject`,
+    // `ctx.get()`, `ctx.set()`, `ctx.provide()`, `ctx.isolate()`,
+    // `ctx.intercept()` — so the plugin's dot-form reads keep resolving.
+    //
+    // `0.4.0-alpha.2` (cordis `4.2.2-alpha.4`) is a second, separate break on
+    // that line: the built-in timer service moves from the plain `timer` key
+    // into the `std` namespace as `std:timer` (upgrade guide
+    // `cordis-std-timer`; `root.get('timer')` becomes `undefined`). Cordis
+    // activates a fiber only when EVERY statically declared service exists, so
+    // the entries that had `inject: [..., 'timer']` would have been parked on
+    // 0.4.0-alpha.2 and later. Those entries now resolve the timer key at
+    // runtime (`withTimerService` in `@hytime/dsh-plugin-kit`): they drop the
+    // static `timer`, inject `std:timer` and `timer` dynamically, and run on
+    // whichever one resolves first. The remaining keys (`settings`, `llm`) did
+    // not move.
+    //
+    // What the compatibility layer does NOT normalize is the name carried by
+    // the `internal/service` event: `ReflectService.notify` maps every name
+    // through `normalizeServiceName` before emitting, so a listener comparing
+    // `serviceName === 'remote.settings'` no longer matches once the service
+    // is provided under `remote:settings`. This plugin has two such listeners
+    // (`settings-ui` mounts the settings slot and composer registers the seat
+    // on late service arrival); they are updated in the same change to accept
+    // both spellings, which is what the 0.4.0 window relies on.
+    //
+    // Everything else this plugin reads is unchanged or additively extended:
+    //
+    // - `plugin-compatibility` (the `engines.dsh` install gate) is
+    //   byte-identical to `0.3.0-rc.4`.
+    // - `settings`, `client/store`, `client/ui-slots` are byte-identical.
+    // - `api/settings-controller` adds optional `auxiliarySlots` /
+    //   `auxiliaryAutomatic` fields to the model catalog; nothing existing
+    //   changes shape.
+    // - `client/ui-settings`'s slot contract changes comments only.
+    // - `llm-pi-ai`'s `index.ts` changes comments only; the `COMPLETIONS`
+    //   gate keeps offering the same 18 fields, adding only two fields this
+    //   plugin does not map (`thinkingConfig`, `requiresToolCallId`).
+    // - `boot/app-boot` adds `credentials` to the required services and a
+    //   telemetry opt-out helper — neither is read by this plugin.
+    // - `client/connection`, `client/locale`, `api/remotes` are either
+    //   additive (new auxiliary-model event/namespace) or unrelated.
+    minimum: '0.4.0-0',
+    maximumExclusive: '0.4.1-0',
+    capabilities: {
+      settingsTransport: 'modern',
+      settingsApi: 'remote.settings',
+      settingsModel: 'entry-config',
+      baseModelFields: completeBaseModelFields,
+      gatewayCompatFields: ALPHA3_PLUS_COMPAT_FIELDS,
+      externalLanguages: true,
+      takeoverTransport: 'optional',
+    },
+  },
+  {
+    // The 0.4.1 line. Verified through `0.4.1-alpha.1`; the bound is the first
+    // release of the next minor line (`0.4.2-0`), so the whole `0.4.1` line and
+    // its prereleases resolve here.
+    //
+    // A MINOR bump whose vendor step moves cordis `4.3.0` → `4.3.1-alpha.1`.
+    // That cordis release renames fibre identity and liveness (`fiber.uid` →
+    // `fiber.id`, `state === ACTIVE` → `isReady`, `isDisposed`) and adds
+    // `ctx.use()` for what `ctx.plugin()` did. The old names stay as
+    // deprecated aliases (`plugin`, `uid`, `assertActive`), and everything
+    // this plugin calls — `ctx.get`, `ctx.inject`, `ctx.effect`, `ctx.on`,
+    // `ctx.timeout` — is unchanged in shape and semantics. The `std:timer`
+    // key this plugin resolves at runtime also did not move again.
+    //
+    // The DSH surfaces this plugin reads are either unchanged or renames of
+    // the same internal shape:
+    //
+    // - `plugin-compatibility` (the `engines.dsh` install gate) is
+    //   byte-identical to `0.4.0-rc.2`, and so is `0.4.0-rc.2` to `rc.1`.
+    // - `settings` changes 8 lines: `fiber.state !== ACTIVE` → `!fiber.isReady`
+    //   and `fiber.uid` → `fiber.id` inside the service. This plugin never
+    //   reads those fields; the controller, `configForms` and descriptor shapes
+    //   are untouched.
+    // - `llm-pi-ai`'s `catalog.ts` and `index.ts` are unchanged, so
+    //   `compatProfile` and every `COMPAT_GATE` keep offering the 18 fields this
+    //   plugin maps. `login.ts` and `registry.ts` change 4 lines each.
+    // - `client/ui-slots` and `client/store` are byte-identical.
+    // - `api/settings-controller`, `api/remotes`, `client/connection`,
+    //   `client/locale`, `client/ui-model-selection` are cordis-internal
+    //   `fiber.uid`/`ctx.plugin` → `isDisposed`/`ctx.use` renames (plus an
+    //   optional auxiliary-model field and a developer-tools setting).
+    // - `boot/app-boot` swaps the same cordis liveness names and adds a
+    //   `group-row` helper; neither is read by this plugin.
+    //
+    // Of the 17 upgrade guides added in `0.4.1-alpha.1`, none touches a
+    // surface this plugin consumes. `cordis-fiber-*` concerns code that
+    // inspects `fiber.uid`/`state` or aborts on `fiber.signal`; the upgrade
+    // guides about agent presets, the model catalog, credentials, schedules
+    // and workspace paths concern other consumers.
+    minimum: '0.4.1-0',
+    maximumExclusive: '0.4.2-0',
+    capabilities: {
+      settingsTransport: 'modern',
+      settingsApi: 'remote.settings',
+      settingsModel: 'entry-config',
+      baseModelFields: completeBaseModelFields,
+      gatewayCompatFields: ALPHA3_PLUS_COMPAT_FIELDS,
+      externalLanguages: true,
+      takeoverTransport: 'optional',
+    },
+  },
 ]
 
 function comparableVersion(value: string): ComparableVersion {

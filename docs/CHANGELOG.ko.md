@@ -10,6 +10,22 @@
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-30
+
+### 의존성 및 빌드 / Dependencies and build
+
+- CI의 `pnpm audit --audit-level=high` 게이트를 통과하도록 pnpm 의존성 오버라이드를 올렸습니다: `vite`를 `7.3.7`에서 `7.3.8`로(GHSA-p4f5-76q4-ffq7, critical: 개발 서버를 통한 원격 코드 실행 수정), 새로 `parse5`를 `8.1.1`로 고정(GHSA-wp8c-jm64-5g84, high: 잘못된 하위 서로게이트 쌍으로 인한 서비스 거부 수정). 둘 다 개발 의존성 트리(`vitest` → `vite`, `jsdom` → `parse5`)에만 존재하며 공개 패키지의 런타임 의존성에는 영향을 주지 않습니다. `pnpm audit --audit-level=high`는 이제 0건을 보고합니다.
+- `dev`의 CI는 이 audit 게이트에서만 실패했습니다(다른 검사는 모두 통과). 동일한 audit 단계를 포함하는 `main`의 게시 워크플로가 통과할 수 있도록 이번 릴리스에 수정을 포함합니다.
+
+
+### 호환성 / Compatibility
+
+- 버전 맵에 `0.4.1` 윈도우(`0.4.1-0` ~ `<0.4.2-0`)를 추가하여 `0.4.1-alpha.1`을 포함했습니다. 마이너 버전이며 vendored cordis가 `4.3.0`에서 `4.3.1-alpha.1`로 올라가면서 파이버 아이덴티티와 생존 판정을 이름 바꿨습니다(`fiber.uid` → `fiber.id`, `state === ACTIVE` → `isReady`, `isDisposed` 신설). 또한 `ctx.plugin()`이 하던 역할을 맡는 `ctx.use()`가 추가됐습니다(옛 이름은 폐기 예정 별칭으로 남음). 이 플러그인이 호출하는 `ctx.get`, `ctx.inject`, `ctx.effect`, `ctx.on`, `ctx.timeout`의 형태와 의미는 변하지 않았고 `std:timer` 키도 다시 이동하지 않았습니다. DSH 측 읽기 면은 변경 없거나 cordis 내부의 이름 변경뿐입니다: `plugin-compatibility`(설치 게이트)는 `0.4.0-rc.2`와 바이트 단위로 동일하고, `settings`의 8줄은 `fiber.state → !fiber.isReady` 및 `fiber.uid → fiber.id`(이 플러그인은 읽지 않음), `llm-pi-ai`의 `catalog.ts` / `index.ts`는 미변경(`compatProfile`과 모든 `COMPAT_GATE`가 같은 18개 필드를 제공), `client/ui-slots`·`client/store`는 바이트 단위로 동일하며, `api/settings-controller`·`api/remotes`·`client/connection`·`client/locale`·`client/ui-model-selection`·`boot/app-boot`의 변경은 같은 cordis 생존·플러그인 이름 변경입니다. `0.4.1-alpha.1`에서 추가된 17개 업그레이드 가이드 중 이 플러그인이 쓰는 인터페이스를 건드리는 것은 없습니다.
+
+- **수정: cordis 4.3.0은 내장 timer 서비스를 `std` 네임스페이스로 이동했습니다(키 `timer` → `std:timer`).** 공식 `0.4.0-alpha.2` 업그레이드 가이드 `cordis-std-timer`는 `timer`를 주입하는 플러그인이 더 이상 활성화되지 않는다고 명시합니다(`root.get('timer')`는 `undefined`). 이 플러그인의 `src/index.ts`, `src/entries/migration.ts`, `src/entries/compaction.ts`는 정적 `inject: [..., 'timer']`를 가지고 있어서, DSH 0.4.0-alpha.2 이후(4.2.2-alpha.4 / 4.3.0)에서 cordis가 해당 엔트리를 영원히 대기 상태로 두고 플러그인 전체가 조용히 활성화되지 않았습니다. 이제 `withTimerService(ctx, scope => ...)`를 사용합니다: 정적 `inject`는 `settings`(와 `llm`)만 남기고, `apply` 안에서 `std:timer`와 `timer` 각각에 대해 동적 `ctx.inject`를 한 번씩 발행하며, **먼저 도착한 쪽이 승리**합니다(첫 콜백이 `started` 플래그를 세우고 다른 하나는 no-op). cordis는 서비스가 늦게 도착해도 대기 중인 동적 `ctx.inject`를 깨우므로 로드 순서에 의존하지 않습니다. 두 키 모두 없는 호스트에서는 동작이 그대로입니다. `settings`, `llm` 키는 변하지 않았고 `plugin-compatibility`는 `0.4.0-alpha.1`과 바이트 단위로 동일합니다.
+
+- 버전 맵에 `0.4.0` 윈도우(`0.4.0-0` ~ `<0.4.1-0`)를 추가하여 `0.4.0-alpha.1`을 포함했습니다. 마이너 버전이며 vendored cordis가 `4.2.1`에서 `4.2.2-alpha.3`으로 올라갑니다: Cordis는 연결 서비스 키를 `.`에서 `:`로 변경하고(`remote.session` → `remote:session`, `connection.authentication` → `connection:authentication`, `uiSession.sessionStatus` → `uiSession:sessionStatus`), 임시 호환 레이어(patch P19)로 `inject`, `ctx.get()`, `ctx.set()`, `ctx.provide()`, `ctx.isolate()`, `ctx.intercept()` 등 모든 서비스 키 표면에서 `.`을 `:`로 조용히 정규화하므로 이 플러그인의 점 표기 읽기는 계속 해석됩니다. **다만 `internal/service` 이벤트의 `serviceName`은 `ReflectService.notify`가 발화 전에 정규화하여 콜론 형식이 되므로**, 이 플러그인의 두 곳 점 비교(`settings-ui`의 설정 슬롯 마운트, `composer`의 지연 서비스 도착 시 seat 등록)를 두 표기법 모두를 받아들이도록(`remote.settings` / `remote:settings`, `remote.session` / `remote:session`) 수정했습니다. 그 외 읽기 면은 변경 없거나 추가만입니다: `plugin-compatibility`(설치 게이트)와 `settings`, `client/store`, `client/ui-slots`는 `0.3.0-rc.4`와 바이트 단위로 동일하고, `api/settings-controller`는 모델 카탈로그에 선택적 `auxiliarySlots`/`auxiliaryAutomatic`을 추가하며, `client/ui-settings` 슬롯 계약은 주석만 변경, `llm-pi-ai`의 `index.ts`는 주석만 변경이고 `COMPLETIONS` 게이트는 동일한 18개 필드를 계속 제공합니다(이 플러그인이 매핑하지 않는 `thinkingConfig`, `requiresToolCallId`만 추가). `boot/app-boot`는 `credentials`를 필수 서비스로 추가하고 telemetry 헬퍼를 추가하지만 이 플러그인은 읽지 않습니다.
+
 ## [0.4.3] - 2026-12-12
 
 - 버전 맵에 `0.3.0` 윈도우(`0.3.0-0` ~ `<0.3.1-0`)를 추가하여 `0.3.0-alpha.1`을 포함했습니다. 마이너 버전이지만 이 플러그인이 읽는 면은 움직이지 않았습니다: `plugin-compatibility`(`engines.dsh` 설치 게이트)는 `0.2.3-alpha.4`와 바이트 단위로 동일하고, vendored cordis는 `4.2.0-alpha.3`에서 `4.2.0-alpha.4`로 올라가지만 **소스 변경 없음**(매니페스트 버전만), `settings`는 JSDoc 주석 한 곳만 변경, `llm-pi-ai`의 `index.ts`는 미변경이므로 `compatProfile`과 모든 `COMPAT_GATE`가 이 플러그인이 매핑하는 18개 필드를 계속 제공합니다. `client/store`, `client/ui-slots`, `client/ui-settings`, `boot/app-boot`, `api/settings-controller`는 모두 바이트 단위로 동일합니다. pi-ai catalog 변경 한 가지를 언급합니다: `supportsMidConvoSystemMessages`와 `supportsMidConvoToolChanges`의 기본 정책이 `withhold`에서 `offer`로 바뀝니다. 둘 다 이 플러그인의 편집 가능 집합에 없어 18개 필드에는 영향이 없지만, 향후 노출하려면 명시적으로 추가해야 합니다.

@@ -10,6 +10,22 @@
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-30
+
+### 依存関係とビルド / Dependencies and build
+
+- CI の `pnpm audit --audit-level=high` ゲートを通すため、pnpm の依存関係オーバーライドを引き上げました：`vite` を `7.3.7` から `7.3.8` へ（GHSA-p4f5-76q4-ffq7 の critical、開発サーバー経由のリモートコード実行を修正）、新たに `parse5` を `8.1.1` に固定（GHSA-wp8c-jm64-5g84 の high、不正な下位サロゲートペアによるサービス拒否を修正）。いずれも開発依存ツリー（`vitest` → `vite`、`jsdom` → `parse5`）にのみ存在し、公開パッケージの実行時依存には影響しません。`pnpm audit --audit-level=high` は現在 0 件です。
+- `dev` 上の CI はこの audit ゲートのみで失敗していました（他のチェックはすべて通過）。同じ audit ステップを含む `main` の公開ワークフローを通すため、本リリースに修正を含めます。
+
+
+### 互換性 / Compatibility
+
+- バージョンマップに `0.4.1` ウィンドウ（`0.4.1-0` から `<0.4.2-0`）を追加し、`0.4.1-alpha.1` を対象にしました。マイナーバージョンで、vendored cordis が `4.3.0` から `4.3.1-alpha.1` へ上がり、ファイバーのアイデンティティと生存判定を改名しました（`fiber.uid` → `fiber.id`、`state === ACTIVE` → `isReady`、`isDisposed` を新設）。また `ctx.plugin()` の役割を担う `ctx.use()` を追加しました（旧名は非推奨エイリアスとして残ります）。本プラグインが呼ぶ `ctx.get`、`ctx.inject`、`ctx.effect`、`ctx.on`、`ctx.timeout` の形と意味は変わらず、`std:timer` キーも再度は移動していません。DSH 側の読み取り面は未変更または cordis 内部の改名のみです：`plugin-compatibility`（インストール判定）は `0.4.0-rc.2` とバイト単位で同一、`settings` の 8 行は `fiber.state → !fiber.isReady` と `fiber.uid → fiber.id`（本プラグインは読まない）、`llm-pi-ai` の `catalog.ts` / `index.ts` は未変更（`compatProfile` と全 `COMPAT_GATE` が同じ 18 フィールドを提供）、`client/ui-slots`・`client/store` はバイト単位で同一、`api/settings-controller`・`api/remotes`・`client/connection`・`client/locale`・`client/ui-model-selection`・`boot/app-boot` の変更は同じ cordis の生存判定・プラグイン名の改名です。`0.4.1-alpha.1` で追加された 17 本のアップグレードガイドはいずれも本プラグインの使うインターフェースに触れていません。
+
+- **修正：cordis 4.3.0 は組み込みの timer サービスを `std` 名前空間へ移しました（キー `timer` → `std:timer`）。** 公式 `0.4.0-alpha.2` のアップグレードガイド `cordis-std-timer` は、`timer` を注入するプラグインはもはやアクティベートされない（`root.get('timer')` は `undefined`）と明言しています。本プラグインの `src/index.ts`、`src/entries/migration.ts`、`src/entries/compaction.ts` は静的な `inject: [..., 'timer']` を持っており、DSH 0.4.0-alpha.2 以降（4.2.2-alpha.4 / 4.3.0）では cordis がこれらのエントリを恒久的に保留し、プラグイン全体が静かにアクティベートされなくなっていました。これらは `withTimerService(ctx, scope => ...)` に変更されました：静的 `inject` は `settings`（と `llm`）だけを残し、`apply` 内で `std:timer` と `timer` それぞれに対して動的な `ctx.inject` を 1 回ずつ発行し、**先に解決した方が勝つ**（最初のコールバックが `started` フラグを立て、もう一方は no-op）。cordis はサービスが遅れて到着しても保留中の動的 `ctx.inject` を起こすため、ロード順に依存しません。両方のキーもないホストでは挙動は従来どおりです。`settings`、`llm` のキーは変わらず、`plugin-compatibility` は `0.4.0-alpha.1` とバイト単位で同一です。
+
+- バージョンマップに `0.4.0` ウィンドウ（`0.4.0-0` から `<0.4.1-0`）を追加し、`0.4.0-alpha.1` を対象にしました。マイナーバージョンで、vendored cordis が `4.2.1` から `4.2.2-alpha.3` へ上がります：Cordis は関連サービスキーを `.` から `:` に変更（`remote.session` → `remote:session`、`connection.authentication` → `connection:authentication`、`uiSession.sessionStatus` → `uiSession:sessionStatus`）し、一時的な互換層（patch P19）で `inject`、`ctx.get()`、`ctx.set()`、`ctx.provide()`、`ctx.isolate()`、`ctx.intercept()` などのすべてのサービスキー表面で `.` を `:` にサイレント正規化するため、本プラグインのドット形式の読み取りは引き続き解決されます。**ただし `internal/service` イベントの `serviceName` は `ReflectService.notify` が発火前に正規化してコロン形式になる**ため、本プラグインの 2 か所のドット比較（`settings-ui` の設定スロット登録、`composer` の遅延サービス到着時の seat 登録）は両方の綴り（`remote.settings` / `remote:settings`、`remote.session` / `remote:session`）を受け付けるよう更新しました。その他の読み取り面は未変更または追加のみです：`plugin-compatibility`（インストール判定）および `settings`、`client/store`、`client/ui-slots` は `0.3.0-rc.4` とバイト単位で同一、`api/settings-controller` はモデルカタログに任意の `auxiliarySlots`/`auxiliaryAutomatic` を追加、`client/ui-settings` のスロット契約はコメントのみ変更、`llm-pi-ai` の `index.ts` はコメントのみ変更で `COMPLETIONS` ゲートは同じ 18 フィールドを提供し続けます（本プラグインがマップしない `thinkingConfig`、`requiresToolCallId` を追加するのみ）、`boot/app-boot` は `credentials` を必須サービスに加え telemetry ヘルパーを追加しますが本プラグインは読みません。
+
 ## [0.4.3] - 2026-12-12
 
 - バージョンマップに `0.3.0` ウィンドウ（`0.3.0-0` から `<0.3.1-0`）を追加し、`0.3.0-alpha.1` を対象にしました。マイナーバージョンですが、本プラグインが読む面は動いていません：`plugin-compatibility`（`engines.dsh` インストール判定）は `0.2.3-alpha.4` とバイト単位で同一、vendored cordis は `4.2.0-alpha.3` から `4.2.0-alpha.4` へ上がりますが**ソース変更なし**（マニフェストのバージョンのみ）、`settings` は JSDoc コメント 1 箇所のみ、`llm-pi-ai` の `index.ts` は未変更のため `compatProfile` とすべての `COMPAT_GATE` は本プラグインがマップする 18 フィールドを提供し続けます。`client/store`、`client/ui-slots`、`client/ui-settings`、`boot/app-boot`、`api/settings-controller` はいずれもバイト単位で同一です。pi-ai catalog の変更 1 点に言及します：`supportsMidConvoSystemMessages` と `supportsMidConvoToolChanges` の既定方針が `withhold` から `offer` へ変わります。どちらも本プラグインの編集可能集合には含まれないため 18 フィールドに影響はありませんが、将来公開するなら明示的に追加する必要があります。

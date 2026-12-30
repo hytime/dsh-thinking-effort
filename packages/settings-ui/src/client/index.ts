@@ -147,6 +147,11 @@ export function apply(context: ClientContext, options: SettingsApplyOptions = {}
   }
   mountFromRemote()
   context.on('internal/service', (serviceName) => {
-    if (serviceName === 'remote.settings' || serviceName === 'remote' || serviceName === 'configForms') mountFromRemote()
+    // Cordis 4.2.2+ names associated services with `:` and normalizes the
+    // `internal/service` payload the same way, so a `remote.settings` listener
+    // must accept `remote:settings` too. `remote` and `configForms` carry no
+    // separator and are unaffected.
+    if (serviceName === 'remote.settings' || serviceName === 'remote:settings'
+      || serviceName === 'remote' || serviceName === 'configForms') mountFromRemote()
   })
 }
