@@ -14,6 +14,16 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-30
+
+### 依赖与构建 / Dependencies and build
+
+- 升级 pnpm 依赖覆盖版本以通过 CI 的 `pnpm audit --audit-level=high` 门禁：`vite` 由 `7.3.7` 升至 `7.3.8`（修复 GHSA-p4f5-76q4-ffq7，critical：开发服务器可被远程代码执行），新增 `parse5` 覆盖 `8.1.1`（修复 GHSA-wp8c-jm64-5g84，high：解析异常低代理对导致拒绝服务）。两者都只存在于开发依赖树（`vitest` → `vite`，`jsdom` → `parse5`），不影响发布包的运行时依赖；`pnpm audit --audit-level=high` 现报告 0 个漏洞。
+- 上一版 `dev` 上的 CI 因该 audit 门禁失败（其余检查均通过）；本版同步补齐，使 `main` 上的发布工作流（含同一 audit 步骤）可以通过。
+- Raised the pnpm dependency overrides so CI's `pnpm audit --audit-level=high` gate passes: `vite` moves from `7.3.7` to `7.3.8` (fixes GHSA-p4f5-76q4-ffq7, critical: remote code execution through the dev server) and a new `parse5` override pins `8.1.1` (fixes GHSA-wp8c-jm64-5g84, high: denial of service through malformed low surrogate pairs). Both live only in the development dependency tree (`vitest` → `vite`, `jsdom` → `parse5`) and do not affect the published package's runtime dependencies; `pnpm audit --audit-level=high` now reports 0 vulnerabilities.
+- CI on `dev` had been failing on that audit gate while every other check passed; this release carries the fix so the publish workflow on `main` (which runs the same audit step) can pass.
+
+
 ### 兼容性 / Compatibility
 
 - 版本映射新增 `0.4.1` 窗口（`0.4.1-0` 至 `<0.4.2-0`），覆盖 `0.4.1-alpha.1`。这是 minor 版本，vendored cordis 从 `4.3.0` 升到 `4.3.1-alpha.1`，重命名了 fiber 身份与存活判定（`fiber.uid` → `fiber.id`，`state === ACTIVE` → `isReady`，新增 `isDisposed`），并新增 `ctx.use()` 承接原 `ctx.plugin()` 的职责；旧名仍以弃用别名保留。本插件调用的 `ctx.get`、`ctx.inject`、`ctx.effect`、`ctx.on`、`ctx.timeout` 形状与语义未变，`std:timer` 键也未再迁移。DSH 侧读取面未变或仅是 cordis 内部改名：`plugin-compatibility`（安装门禁）与 `0.4.0-rc.2` 逐字节相同；`settings` 的 8 行改动是 `fiber.state → !fiber.isReady` 与 `fiber.uid → fiber.id`（本插件不读这些字段）；`llm-pi-ai` 的 `catalog.ts` / `index.ts` 未变（`compatProfile` 与全部 `COMPAT_GATE` 不变，18 个字段不变）；`client/ui-slots`、`client/store` 逐字节相同；`api/settings-controller`、`api/remotes`、`client/connection`、`client/locale`、`client/ui-model-selection`、`boot/app-boot` 的改动为 `fiber.uid`/`ctx.plugin` → 对应的新名字。`0.4.1-alpha.1` 新增的 17 份升级指南均未触及本插件使用的接口。

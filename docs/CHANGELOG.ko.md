@@ -10,6 +10,14 @@
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-30
+
+### 의존성 및 빌드 / Dependencies and build
+
+- CI의 `pnpm audit --audit-level=high` 게이트를 통과하도록 pnpm 의존성 오버라이드를 올렸습니다: `vite`를 `7.3.7`에서 `7.3.8`로(GHSA-p4f5-76q4-ffq7, critical: 개발 서버를 통한 원격 코드 실행 수정), 새로 `parse5`를 `8.1.1`로 고정(GHSA-wp8c-jm64-5g84, high: 잘못된 하위 서로게이트 쌍으로 인한 서비스 거부 수정). 둘 다 개발 의존성 트리(`vitest` → `vite`, `jsdom` → `parse5`)에만 존재하며 공개 패키지의 런타임 의존성에는 영향을 주지 않습니다. `pnpm audit --audit-level=high`는 이제 0건을 보고합니다.
+- `dev`의 CI는 이 audit 게이트에서만 실패했습니다(다른 검사는 모두 통과). 동일한 audit 단계를 포함하는 `main`의 게시 워크플로가 통과할 수 있도록 이번 릴리스에 수정을 포함합니다.
+
+
 ### 호환성 / Compatibility
 
 - 버전 맵에 `0.4.1` 윈도우(`0.4.1-0` ~ `<0.4.2-0`)를 추가하여 `0.4.1-alpha.1`을 포함했습니다. 마이너 버전이며 vendored cordis가 `4.3.0`에서 `4.3.1-alpha.1`로 올라가면서 파이버 아이덴티티와 생존 판정을 이름 바꿨습니다(`fiber.uid` → `fiber.id`, `state === ACTIVE` → `isReady`, `isDisposed` 신설). 또한 `ctx.plugin()`이 하던 역할을 맡는 `ctx.use()`가 추가됐습니다(옛 이름은 폐기 예정 별칭으로 남음). 이 플러그인이 호출하는 `ctx.get`, `ctx.inject`, `ctx.effect`, `ctx.on`, `ctx.timeout`의 형태와 의미는 변하지 않았고 `std:timer` 키도 다시 이동하지 않았습니다. DSH 측 읽기 면은 변경 없거나 cordis 내부의 이름 변경뿐입니다: `plugin-compatibility`(설치 게이트)는 `0.4.0-rc.2`와 바이트 단위로 동일하고, `settings`의 8줄은 `fiber.state → !fiber.isReady` 및 `fiber.uid → fiber.id`(이 플러그인은 읽지 않음), `llm-pi-ai`의 `catalog.ts` / `index.ts`는 미변경(`compatProfile`과 모든 `COMPAT_GATE`가 같은 18개 필드를 제공), `client/ui-slots`·`client/store`는 바이트 단위로 동일하며, `api/settings-controller`·`api/remotes`·`client/connection`·`client/locale`·`client/ui-model-selection`·`boot/app-boot`의 변경은 같은 cordis 생존·플러그인 이름 변경입니다. `0.4.1-alpha.1`에서 추가된 17개 업그레이드 가이드 중 이 플러그인이 쓰는 인터페이스를 건드리는 것은 없습니다.
