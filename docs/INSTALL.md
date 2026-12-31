@@ -253,7 +253,7 @@ dsh plugin --profile <profile> add @hytime/dsh-thinking-effort
 Install the current release explicitly:
 
 ```bash
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.5
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.6
 ```
 
 The official CLI updates the profile dependency, lockfile, and `dsh.profile.bundles` automatically. Do not add a manual YAML row.
@@ -269,7 +269,7 @@ dsh plugin --profile <profile> update @hytime/dsh-thinking-effort
 Upgrade to a specific version:
 
 ```bash
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.5
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.6
 ```
 
 Restart DSH for host changes and refresh the Web page for client changes.
@@ -287,7 +287,7 @@ If the old dependency still exists, use the official commands:
 
 ```bash
 dsh plugin --profile <profile> remove dsh-thinking-effort
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.5
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.6
 ```
 
 If the dependency was removed by another tool but the old bundle remains, inspect the composed profile:
@@ -301,7 +301,7 @@ If it still contains `name: dsh-thinking-effort`, find the old GitHub commit in 
 ```bash
 dsh plugin --profile <profile> add github:hytime/dsh-thinking-effort#<old-commit>
 dsh plugin --profile <profile> remove dsh-thinking-effort
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.5
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.6
 ```
 
 Do not add the old package name to a new bundle list.
@@ -316,7 +316,7 @@ grep -n "@hytime/dsh-thinking-effort" \
 node -p "require('${DSH_HOME:-$HOME/.dsh}/profiles/<profile>/node_modules/@hytime/dsh-thinking-effort/package.json').version"
 ```
 
-The version must be `0.4.5` for this release.
+The version must be `0.4.6` for this release.
 
 ## Japanese and Korean support status
 
@@ -347,12 +347,12 @@ Restart DSH, then refresh the Web page. Open **Settings → Model capabilities a
 
 1. The page language selector offers `中文`, `English`, `日本語`, and `한국어` on DSH `0.1.2-alpha.1` and later.
 2. The **Automatically fill default efforts** switch is on by default; turn it off to stop automatic fills on startup and settings changes without deleting existing values.
-3. The **Subagent default effort** card shows the current default and provides **Apply**.
+3. The **Subagent default effort** card shows the current default and provides **Apply**. The same editor also appears in **Plugins → @hytime/dsh-thinking-effort → Settings**.
 4. **Quick settings** offers the official DeepSeek and generic batch presets.
 5. The provider/model list supports search, expand/collapse, input-capability badges, context badges, and per-model settings controls.
 6. The bottom-right watermark shows the installed plugin version.
 
-Return to Composer and open the native model selector. When the plugin's **Composer effort slider** component row is on and the Web runtime provides `modelDirectories` with both native menu child slots, the plugin adds one extra row labeled **Effort**, the same localized name as the native row. The native selector remains the only model trigger; model selection, Agent Team, and other plugins' menu options stay in the shipped menu. Selecting the plugin's **Effort** row opens a plugin-owned pane listing only the host-resolved `reasoning.efforts` for the selected exact `provider/model`. A model without `defaultEffort` shows **Follow model default** on the slider until a level is chosen; clearing an override back to the model default stays in the native **Effort** row's **Default** option, so the pane keeps a single keyboard-focusable control. The native menu owns lock state, dismissal, and focus return. Turn the plugin component row off to unregister the plugin's extra row and pane and leave only the native **Effort** row; DSH has no public hook for the plugin to hide the native row while its slider is on.
+Return to Composer and open the native model selector. When the plugin's **Composer effort slider** component row is on and the Web runtime provides `modelDirectories` with both native menu child slots, the plugin adds its own row labeled **Effort** and a plugin-owned pane, and hides/disables the native **Effort** row in that menu so only one reasoning control is visible and keyboard-reachable. The native selector remains the only model trigger; model selection, Agent Team, and other plugins' menu options stay in the shipped menu. Selecting the plugin's **Effort** row opens a pane listing only the host-resolved `reasoning.efforts` for the selected exact `provider/model`. A model without `defaultEffort` gets a leading **Default** range position; choosing it submits without an override and shows **Follow model default**, so the pane keeps a single keyboard-focusable control while still allowing a reset. The native menu owns lock state, dismissal, and focus return. Turn the plugin component row off to unregister the plugin's row and pane and restore the native **Effort** row; DSH has no public hook for this hiding, so the plugin uses a scoped DOM/CSS adaptation tied to the native menu layout.
 
 The slider contribution is optional. It is not registered when `modelDirectories` is unavailable or the native menu lacks the options/pane child slots; older DSH releases without the pane slot show no plugin slider. The native model selector remains unchanged, and the Settings page continues to work through the detected modern or legacy Settings transport. The plugin does not modify the DSH Composer packages.
 

@@ -347,6 +347,13 @@ describe('build artifacts', () => {
 })
 
 describe('composer slider native menu styling', () => {
+  it('hides the marked native effort row while the plugin entry is mounted', () => {
+    const bundle = readArtifact('lib/client.js')
+    expect(bundle).toContain(
+      '[data-model-menu][role=menu]>button[role=menuitem][data-te-native-effort-hidden]{display:none!important}',
+    )
+  })
+
   it('styles the entry as a native model-menu row rather than a floating trigger', () => {
     const bundle = readArtifact('lib/client.js')
     const item = cssRule(bundle, 'menuItem')

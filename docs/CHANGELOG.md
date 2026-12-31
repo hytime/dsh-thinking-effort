@@ -14,6 +14,15 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.6] - 2026-12-31
+
+### 变更 / Changed
+
+- Composer 思考滑块启用时，用限定作用域的 DOM/CSS 标记隐藏并禁用原生「推理等级」行，只保留插件的同名滑块入口，原生菜单方向键也会跳过被隐藏的行；关闭组件或卸载插件时恢复原生行。对未声明固定默认档位的模型，滑块范围增加的「默认」位置可清除覆盖并恢复跟随模型默认。
+- 设置页的「模型能力与档位」编辑器现在也通过官方 `plugins.bundle.settings` 槽显示在插件详情页的设置标签中，两处共享同一设置桥接、数据和保存行为。
+- When the Composer effort slider is active, it marks the native Effort row as hidden and disabled through scoped DOM/CSS and scoped cleanup, leaving only the plugin's same-named slider entry and removing the hidden row from the native keyboard sequence; turning the component off or uninstalling restores the native row. Models without a fixed default effort gain a leading **Default** range position that clears the override and follows the model default again.
+- The settings-page model editor now also appears in the plugin detail page's Settings tab through the official `plugins.bundle.settings` slot; both surfaces share the same settings bridge, data, and save behavior.
+
 ## [0.4.5] - 2026-12-31
 
 ### 修复 / Fixed

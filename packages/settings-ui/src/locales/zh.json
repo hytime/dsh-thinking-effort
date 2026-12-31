@@ -138,6 +138,7 @@
   "seatNoEfforts": "当前模型未提供推理档位",
   "seatError": "模型目录加载失败：{message}",
   "seatFollowDefault": "跟随模型默认",
+  "seatDefaultTick": "默认",
   "seatSliderLabel": "推理档位",
   "seatReasoningLabel": "推理等级",
   "seatErrorAction": "模型操作失败：{message}",

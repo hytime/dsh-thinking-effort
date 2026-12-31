@@ -138,6 +138,7 @@
   "seatNoEfforts": "현재 모델에는 추론 수준이 제공되지 않습니다",
   "seatError": "모델 디렉터리를 불러오지 못했습니다: {message}",
   "seatFollowDefault": "모델 기본값 따르기",
+  "seatDefaultTick": "기본값",
   "seatSliderLabel": "추론 강도",
   "seatReasoningLabel": "추론 강도",
   "seatErrorAction": "모델 작업에 실패했습니다: {message}",

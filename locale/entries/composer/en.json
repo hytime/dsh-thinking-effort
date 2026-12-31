@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Composer effort slider",
-    "description": "Adds one extra Effort row, using the same localized name as the native row, and a detail pane inside DSH's native model menu. Model selection, Agent Team, and other plugins' menu options remain owned by DSH. Off: unregisters this plugin's extra row and pane, leaving only DSH's native Effort row."
+    "description": "Replaces the native Effort row in DSH's model menu with a same-named Effort slider entry and pane when the component and native options/pane slots are available. The native row is hidden and removed from keyboard navigation while active, and restored when the component is off or the plugin is uninstalled. Model selection, Agent Team, and other plugins' menu options remain owned by DSH."
   }
 }
