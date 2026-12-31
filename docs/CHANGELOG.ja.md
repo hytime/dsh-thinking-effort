@@ -10,9 +10,11 @@
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-12-31
+
 ### 修正 / Fixed
 
-- Composer の思考スライダーを、DSH 標準モデルメニューの `conversation.input.model.options` / `conversation.input.model.pane` 子スロット内へ移しました。`conversation.input.activity` の登録をやめ、`conversation.input.model` の引き受けや子スロットの再宣言も行いません。標準モデルセレクター、Agent Team、他のプラグインのメニュー項目は引き続き DSH が描画し、本プラグインの追加項目とペインは標準行と同じ「強度」名を使用します。既存の Composer コンポーネントスイッチで制御でき、オフにすると標準行だけが残ります。
+- #84 を修正：Composer の思考スライダーは `conversation.input.model` を引き受けず、子スロットも再宣言しません。DSH 標準モデルメニューの `conversation.input.model.options` / `conversation.input.model.pane` 子スロットだけでスライダーの入口とペインを追加します。標準モデルセレクター、Agent Team、他のプラグインのメニュー項目が再び表示されます。追加項目とペインは標準行と同じ「強度」名を使用し、既存の Composer コンポーネントスイッチで制御でき、オフにすると標準行だけが残ります。スライダーは連続ドラッグと方向キーでの変更に対応し、標準メニュー内でフォーカスを維持し、閉じた後は標準のフォーカス復帰規則に従います。
 
 ## [0.4.4] - 2026-12-30
 
