@@ -263,7 +263,7 @@ dsh plugin --profile <profile> add @hytime/dsh-thinking-effort
 安装指定版本：
 
 ```bash
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.4
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.5
 ```
 
 官方 CLI 会自动完成以下工作：
@@ -293,7 +293,7 @@ dsh plugin --profile <profile> update @hytime/dsh-thinking-effort
 升级到指定版本：
 
 ```bash
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.4
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.5
 ```
 
 升级后重新执行验证步骤。宿主侧代码需要重启 DSH；浏览器侧代码需要刷新 Web 页面。
@@ -313,7 +313,7 @@ github:hytime/dsh-thinking-effort
 
 ```bash
 dsh plugin --profile <profile> remove dsh-thinking-effort
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.4
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.5
 ```
 
 ### 3.2 旧依赖已被移除，但旧 bundle 残留
@@ -342,7 +342,7 @@ grep -n "dsh-thinking-effort" \
 ```bash
 dsh plugin --profile <profile> add github:hytime/dsh-thinking-effort#<old-commit>
 dsh plugin --profile <profile> remove dsh-thinking-effort
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.4
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.5
 ```
 
 这一步的目的不是继续使用旧插件，而是让官方 CLI 识别旧依赖并自动删除残留 bundle。不要手工把旧包名重新写入新的 bundle 列表。
@@ -435,11 +435,11 @@ curl -s http://127.0.0.1:3080/ \
 3. **设置页：** Web 界面 → 设置 → 「模型能力与档位」。页面包含顶部语言选择器、「自动补齐默认档位」开关、「子 agent 默认档位」卡片、「一键设置」、模型搜索、供应商/模型列表、输入能力/上下文标识和单模型设置按钮，可以编辑模型档位和线上值。
 4. **子 agent 思考强度：** 设置页配置后，`subagentEffort` 出现在本插件自己的设置分区（Loader 条目 `thinking-effort`），配置的档位会应用到子 agent 请求并覆盖子 agent 从父会话继承来的档位；未配置、或自定义线上值无法在子 agent 的模型上解析时，请求保持原样。
 5. **未设置默认值：** 插件不会自动选择 `off`、`high` 或 `max`；请求保持原样，子 agent 继续继承父会话的档位。
-6. **Composer：** Web 运行时提供 `modelDirectories` 服务时，会注册 Composer 的可选 `seat` 并显示推理档位滑块。
+6. **Composer：** 开启插件的 **Composer 思考强度滑块** 组件行，且 Web 运行时提供 `modelDirectories` 服务、原生模型菜单暴露 options/pane 子槽时，会在菜单内增加一个与原生同名的「推理等级」滑块入口。
 
-回到 Composer 并选择已经配置档位的模型。Web 运行时提供 `modelDirectories` 服务时，插件会注册 Composer 的可选 `seat`，显示离散推理档位滑块，并且只列出当前精确 `provider/model` 在宿主侧解析后的 `reasoning.efforts`。模型未声明 `defaultEffort` 时，面板会额外显示「跟随模型默认」；它清除会话的推理档位覆盖值，不会编辑插件 Settings。滑块使用宿主 `--dsw-*` `token`，自动跟随当前浅色或深色主题。
+回到 Composer 并打开原生模型选择器。开启插件的 **Composer 思考强度滑块** 组件行，且 Web 运行时提供 `modelDirectories` 服务、菜单同时暴露 `conversation.input.model.options` 与 `conversation.input.model.pane` 时，插件会在该菜单内增加一个同名的「推理等级」滑块入口。原生选择器仍是唯一的模型入口；模型选择、Agent Team 以及其他插件的菜单选项都保留在原生菜单中。点击插件的「推理等级」行后打开插件自有面板，只列出当前精确 `provider/model` 在宿主侧解析后的 `reasoning.efforts`。模型未声明 `defaultEffort` 时，滑块在用户选档前显示「跟随模型默认」；要清除覆盖回到模型默认，继续使用原生「推理等级」行中的 **Default** 选项，面板因此只保留一个可用键盘聚焦的控件。原生菜单负责锁定状态、失焦关闭与焦点恢复，控件使用宿主 `--dsw-*` token，自动跟随当前浅色或深色主题。关闭该插件组件行会移除插件的同名入口与面板，只保留原生「推理等级」行；DSH 没有提供让插件在滑块开启时隐藏原生行的公共接口。
 
-Composer `seat` 是可选能力。`modelDirectories` 服务不可用时不会注册，设置页仍通过探测到的新版或旧版 Settings 传输正常工作；插件不修改 DSH Composer 包。
+滑块贡献是可选能力。`modelDirectories` 服务不可用，或原生菜单缺少 options/pane 子槽时都不会注册；缺少 pane 子槽的旧版 DSH 不会显示插件滑块。原生模型选择器不受影响；设置页仍通过探测到的新版或旧版 Settings 传输正常工作，插件不修改 DSH Composer 包。
 
 宿主配置变更需要重启 DSH。修改 Client bundle、Settings 或 locale 后，刷新 Web 页面再检查 Composer 滑块。
 

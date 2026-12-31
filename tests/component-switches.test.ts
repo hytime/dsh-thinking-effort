@@ -103,7 +103,7 @@ describe('component dependency cascade', () => {
     for (const key of ['settings', 'opencode', 'compaction', 'subagent', 'migration'] as const) {
       expect(switches[key], `${key} depends on the root row`).toBe('off')
     }
-    // The Composer seat renders the OFFICIAL directory's tiers, so it keeps
+    // The Composer slider renders the OFFICIAL directory's tiers, so it keeps
     // working with this plugin's host half switched off.
     expect(switches.composer).toBe('on')
   })

@@ -14,6 +14,13 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-12-31
+
+### 修复 / Fixed
+
+- 修复 #84：Composer 思考滑块不再接管或重声明 `conversation.input.model`，改为只通过原生模型菜单的 `conversation.input.model.options` / `conversation.input.model.pane` 子槽增加滑块入口与面板。原生模型选择器、Agent Team 及其他插件的模型菜单选项恢复显示；插件的额外入口与面板沿用原生「推理等级」名称，并由现有 Composer 组件开关控制，关闭后只保留原生行。滑块可连续拖动或使用方向键调档，焦点在原生菜单内保持并在关闭后按原生规则返回。
+- Fix #84: the Composer effort slider no longer takes over or re-declares `conversation.input.model`. It only adds a slider entry and pane through the native model menu's `conversation.input.model.options` and `conversation.input.model.pane` child slots. The native model selector, Agent Team, and other plugins' model-menu options are shown again; the plugin's extra row and pane use the native Effort label and are controlled by the existing Composer component switch, which leaves only the native row when off. The slider supports continuous drag and arrow-key changes, keeps focus inside the native menu, and follows the native focus-return rules when closed.
+
 ## [0.4.4] - 2026-12-30
 
 ### 依赖与构建 / Dependencies and build
