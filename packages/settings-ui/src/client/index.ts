@@ -36,9 +36,18 @@ const SLOT_NAME = 'settings.section'
 // A UI Slot id, unrelated to the settings section id (`PLUGIN_ENTRY_ID`).
 const SLOT_ID = 'thinking-effort'
 const SLOT_ORDER = 12
+const BUNDLE_SETTINGS_NAME = 'plugins.bundle.settings'
+const BUNDLE_SETTINGS_ID = 'thinking-effort-settings'
 const OVERLAY_NAME = 'shell.overlay'
 const OVERLAY_ID = 'thinking-effort-legacy-migration'
 const OVERLAY_ORDER = 40
+
+interface BundleSettingsProps {
+  readonly subject?: {
+    readonly kind?: string
+    readonly pkg?: { readonly name?: string }
+  }
+}
 
 function hasLanguage(locale: ClientLocale, id: string): boolean {
   const snapshot = locale.getSnapshot?.()
@@ -123,6 +132,10 @@ export function apply(context: ClientContext, options: SettingsApplyOptions = {}
       }
     }, 'dsh-thinking-effort: language pack dictionaries')
 
+    const renderSettingsEditor = (): ReturnType<typeof createElement> => createElement(SectionEditor, {
+      settings: observedSettings, locale, t: translate, takeoverRuntime: runtime,
+      switches, onMounted,
+    })
     slots.inject(SLOT_NAME, () => registerComponentSlot(switches, 'settings', () => slots.register(
       {
         name: SLOT_NAME,
@@ -131,10 +144,24 @@ export function apply(context: ClientContext, options: SettingsApplyOptions = {}
         locale: LOCALE_NS,
         label: () => translate('pageTitle'),
       },
-      () => createElement(SectionEditor, {
-        settings: observedSettings, locale, t: translate, takeoverRuntime: runtime,
-        switches, onMounted,
-      }),
+      renderSettingsEditor,
+    )))
+    // The Plugins page shows settings.section on a row's own configuration
+    // surface, but a bundle whose root row module equals the package name
+    // renders bundleSections as empty. Contribute the same editor explicitly
+    // through the official bundle-settings list so the plugin's Settings tab
+    // shows the configuration without duplicating any UI.
+    slots.inject(BUNDLE_SETTINGS_NAME, () => registerComponentSlot(switches, 'settings', () => slots.register(
+      {
+        name: BUNDLE_SETTINGS_NAME,
+        id: BUNDLE_SETTINGS_ID,
+        order: SLOT_ORDER,
+      },
+      (props: BundleSettingsProps) => {
+        const subject = props.subject
+        if (subject?.kind !== 'bundle' || subject.pkg?.name !== name) return null
+        return renderSettingsEditor()
+      },
     )))
     slots.inject(OVERLAY_NAME, () => slots.register(
       { name: OVERLAY_NAME, id: OVERLAY_ID, order: OVERLAY_ORDER },

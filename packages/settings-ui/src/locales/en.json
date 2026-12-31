@@ -138,6 +138,7 @@
   "seatNoEfforts": "This model provides no reasoning effort levels",
   "seatError": "Model directory failed to load: {message}",
   "seatFollowDefault": "Follow model default",
+  "seatDefaultTick": "Default",
   "seatSliderLabel": "Reasoning effort",
   "seatReasoningLabel": "Effort",
   "seatErrorAction": "Model operation failed: {message}",

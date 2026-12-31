@@ -90,7 +90,7 @@ DSH 的 `llm-pi-ai` 适配器允许你手工声明第三方模型，但这些模
 | 子 agent 默认模型 | 为子 agent 指定 provider/model，在 `agent/created` 阶段通过官方 `agent.model.select()` 应用；未指定时继续继承父会话路由 |
 | 上下文压缩阈值 | 按模型设置压缩触发百分比与保留比例，插件在每步开始前自行测量并在超阈值时调用官方 `compactRegion()`；留空跟随全局比例（默认 60%）。没有开关：百分比即配置，官方压缩始终按自己的阈值运行 |
 | 快捷预设 | 一键应用官方 DeepSeek 风格或通用档位组合 |
-| Composer 思考强度滑块 | 启用该插件组件行后，运行时提供 `modelDirectories` 服务且原生模型菜单声明 options/pane 子槽时，在菜单内添加一个与原生行同名的「推理等级」滑块入口与详情面板；模型选择、Agent Team 及其他插件菜单选项仍由 DSH 管理 |
+| Composer 思考强度滑块 | 启用该插件组件行，且运行时提供 `modelDirectories` 服务、原生模型菜单声明 options/pane 子槽时，用同名的「推理等级」滑块入口与详情面板替换菜单内的原生「推理等级」行。插件启用期间原生行被隐藏并从键盘导航移除；关闭组件后恢复。模型选择、Agent Team 及其他插件菜单选项仍由 DSH 管理 |
 | 多语言设置 | 已包含中文、English、日本語和한국어字典；日语/韩语切换使用 DSH 的语言包支持 |
 | 插件图标 | 声明 `icon: "./icon.svg"`，插件页的插件卡片、详情页与组件行显示本插件自己的图标，不再回退到默认图形 |
 
@@ -185,11 +185,11 @@ dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.5
 
 ### Composer 推理等级滑块
 
-当 DSH Web 运行时提供 `modelDirectories` 服务，且原生模型菜单声明了 `conversation.input.model.options` 与 `conversation.input.model.pane` 子槽时，客户端会在该原生菜单内额外添加一个与原生行同名的「推理等级」滑块入口。点击入口后打开插件自有的详情面板；插件从不注册 `conversation.input.model` 或 `conversation.input.activity`，也不替换或重声明原生选择器的子槽。模型选择、Agent Team 和其他插件的菜单选项仍由 DSH 渲染。面板读取当前精确 `provider/model` 在宿主侧解析后的 `reasoning.efforts` 数组，因此只显示该模型当前生效的档位。选择档位提交普通会话模型选择，不会写入插件 Settings。原生菜单负责打开、关闭、失焦关闭、焦点恢复和锁定状态。
+当 DSH Web 运行时提供 `modelDirectories` 服务，且原生模型菜单声明了 `conversation.input.model.options` 与 `conversation.input.model.pane` 子槽时，客户端会在该原生菜单内添加自有的「推理等级」滑块入口与详情面板，并隐藏同一菜单里原生的「推理等级」行，只保留一个可见、可用键盘到达的推理控件。原生行使用 `data-te-native-effort-hidden` 标记、`disabled` 和限定作用域的 CSS 隐藏；点击插件行后打开滑块面板。插件从不注册 `conversation.input.model` 或 `conversation.input.activity`，也不替换或重声明原生选择器的子槽。模型选择、Agent Team 和其他插件的菜单选项仍由 DSH 渲染。面板读取当前精确 `provider/model` 在宿主侧解析后的 `reasoning.efforts` 数组，因此只显示该模型当前生效的档位。选择档位提交普通会话模型选择，不会写入插件 Settings。原生菜单负责打开、关闭、失焦关闭、焦点恢复和锁定状态。
 
-开关直接使用插件页里的 **Composer 思考强度滑块** 组件行：开启时注册插件的同名「推理等级」入口与面板；关闭时两者都不注册，菜单只保留 DSH 原生的「推理等级」行。DSH 当前没有隐藏自身推理等级行的公共接口，因此插件滑块开启期间原生行仍会显示。
+开关直接使用插件页里的 **Composer 思考强度滑块** 组件行：开启时注册插件的「推理等级」入口与面板，并标记隐藏原生行；关闭组件或卸载插件时，清理标记、`disabled`、`aria-hidden` 状态并恢复原生行。DSH 没有隐藏自身推理等级行的公共接口，因此这里是针对原生菜单 DOM 布局（模型行、原生推理等级行、随后是槽选项）的限定作用域 DOM/CSS 适配；DSH 升级若改变该布局，需要同步更新适配层。
 
-模型声明了 `defaultEffort` 时，滑块会显示对应档位。模型未声明 `defaultEffort` 且会话没有显式覆盖值时，滑块标题显示「跟随模型默认」，不会把任何档位标为当前项。选择档位会设置显式覆盖值；要清除覆盖并回到「跟随模型默认」，继续使用原生「推理等级」行中的 **Default** 选项。滑块使用宿主 `--dsw-*` 语义 `token`，不维护自己的主题偏好，会跟随当前浅色或深色主题。
+模型声明了 `defaultEffort` 时，滑块会显示对应档位。模型未声明 `defaultEffort` 时，滑块最左侧提供「默认」位置；选中会提交不带推理覆盖值的会话模型选择，标题显示「跟随模型默认」。选择其他档位会设置显式覆盖值。滑块使用宿主 `--dsw-*` 语义 `token`，不维护自己的主题偏好，会跟随当前浅色或深色主题。
 
 运行时未提供 `modelDirectories` 服务，或原生模型菜单未声明这两个子槽时，不会注册滑块入口与面板；缺少 pane 子槽的旧版 DSH 不显示插件滑块。设置页和旧版 Settings 传输回退仍可使用，DSH 原生模型选择器保持不变。插件不修改 DSH Composer、`ui-conversation` 或 `ui-model-selection` 包。
 
@@ -286,11 +286,13 @@ DSH 0.1.7 会把 `settings.yaml` 重命名并只导入一次，而更早版本�
 
 完整的中英日韩截图集见 [`docs/SCREENSHOTS.md`](./docs/SCREENSHOTS.md)。
 
+同一编辑器还通过官方 `plugins.bundle.settings` 槽显示在 **插件 → @hytime/dsh-thinking-effort → 设置** 标签中；两个位置共享同一设置桥接、数据和保存行为。
+
 
 ## 工作方式
 
 - **宿主侧：** 插件读取 `llm-pi-ai` 设置，在启动和设置变更时扫描 `models` 与 `modelOverrides`，只为缺少 `reasoningEfforts` 的模型补充默认档位。设置页的「自动补齐默认档位」开关默认开启、保存后立即生效；关闭只停止自动扫描和写入，不删除已有档位，重新开启会立即扫描一次。补齐只写入用户层，因此覆盖的是你自己 profile 声明的模型：由组合 base 或 schema 默认值提供的模型在该层没有可写入的条目，插件不会为其补全，并在宿主日志中说明跳过了多少个。插件同时读取模型级 OpenCode 会话设置，只在匹配的 `llm/stream` 请求中注入按 `opencodeSession.format` 生成（默认 `ses-derive`）的 `x-opencode-session`，并为 `opencodeSession.userAgent` 命中的模型改写 `user-agent`（否则会被 `llm-pi-ai` 适配器的归因头强制覆盖）。
-- **客户端：** 通过 DSH Settings Remote（`ctx.remote.settings`）注册设置页；运行时提供 `modelDirectories` 服务且原生模型菜单声明两个子槽时，通过 `conversation.input.model.options` 注册一个菜单入口，并通过 `conversation.input.model.pane` 注册一个 keyed 详情面板。原生模型选择器始终是 `conversation.input.model` 的唯一 owner；插件不注册它、不重声明其子槽，也不注册 composer activity。原生菜单负责锁定状态、失焦关闭与焦点恢复，面板只编辑当前模型的思考档位。模型编辑器把 OpenCode 会话 Header 设置保存在插件自有 namespace，与 `llm-pi-ai.compat` 分开。四种文案分别维护在 `src/locales/zh.json`、`src/locales/en.json`、`src/locales/ja.json` 和 `src/locales/ko.json`，发布前生成到客户端 bundle。
+- **客户端：** 通过 DSH Settings Remote（`ctx.remote.settings`）注册设置页，同时通过官方 `plugins.bundle.settings` 列表槽把同一编辑器显示到插件详情页的设置标签中；运行时提供 `modelDirectories` 服务且原生模型菜单声明两个子槽时，通过 `conversation.input.model.options` 注册一个菜单入口，并通过 `conversation.input.model.pane` 注册一个 keyed 详情面板，在插件入口挂载期间隐藏并禁用同菜单内的原生推理等级行。原生模型选择器始终是 `conversation.input.model` 的唯一 owner；插件不注册它、不重声明其子槽，也不注册 composer activity。原生菜单负责锁定状态、失焦关闭与焦点恢复，面板只编辑当前模型的思考档位。模型编辑器把 OpenCode 会话 Header 设置保存在插件自有 namespace，与 `llm-pi-ai.compat` 分开。四种文案分别维护在 `src/locales/zh.json`、`src/locales/en.json`、`src/locales/ja.json` 和 `src/locales/ko.json`，发布前生成到客户端 bundle。
 - **子 agent：** 默认思考强度存放在本插件自有设置分区的 `subagentEffort`，子 agent 默认模型也存放在同一分区。具备 `agent.model.current()` 和 `agent.model.select()` 的宿主会在 `agent/created` 阶段、子 agent 首个模型步骤前应用这两项；未暴露该接口的宿主只对思考强度使用 `agent/request` waterfall 回退。未配置默认值或自定义线上值无法在目标模型上解析时，插件不改动当前选择，子 agent 继续继承父会话档位。
 - **上下文压缩：** 插件不挂载自己的压缩后端，只持有百分比策略。Web profile 里官方 `compaction-basic` 位于每个 agent preset 的隔离域内，宿主侧 `ctx.get('compaction')` 为 `undefined`，因此插件通过 `ctx.get('agentPresets').serviceFor(agent, 'compaction')` 取到该 agent 实际使用的实例。`agent/pre-step` 监听器用 `ctx.tokenMeter` 测量当前压力、用 `ctx.llm.resolveModelInfo()` 取模型容量，超过策略阈值时选一段工具调用配对的表面范围并调用官方 `compactRegion()`。策略默认 60%，低于官方默认的 80%，因此两者嵌套而非竞争：插件先压缩，官方自动策略随后测到的表面已低于其自身阈值。该功能没有开关：百分比本身就是配置，留空则跟随全局比例（默认 60%）。想更晚触发就调高阈值；本插件不提供「完全不压缩」的选项，因为官方自动压缩不受这里影响。
 - **版本信息：** 设置页右下角显示当前安装版本，例如 `v0.1.14`；DSH 插件列表从已安装包的 `package.json.version` 读取同一版本。

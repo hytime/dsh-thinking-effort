@@ -128,6 +128,7 @@ interface EffortView {
   readonly current: ModelSelection | null
   readonly efforts: readonly ModelReasoningEffort[]
   readonly effortIndex: number
+  readonly offersModelDefault: boolean
   readonly followingModelDefault: boolean
   readonly currentEffortLabel: string
 }
@@ -143,13 +144,14 @@ function effortViewOf(state: ModelDirectoryState, t: Translation): EffortView {
   const effectiveEffort = (state.pending ?? current)?.reasoningEffort ?? reasoning?.defaultEffort
   const effortIndex = efforts.findIndex(({ id }) => id === effectiveEffort)
   const rangeEffort = efforts[effortIndex]
+  const offersModelDefault = efforts.length > 0 && reasoning?.defaultEffort === undefined
   const followingModelDefault = current !== null
     && current.reasoningEffort === undefined
     && reasoning?.defaultEffort === undefined
   const currentEffortLabel = followingModelDefault
     ? t('seatFollowDefault')
     : rangeEffort?.name ?? t('seatNoEfforts')
-  return { current, efforts, effortIndex, followingModelDefault, currentEffortLabel }
+  return { current, efforts, effortIndex, offersModelDefault, followingModelDefault, currentEffortLabel }
 }
 
 /**
@@ -161,7 +163,50 @@ export function EffortMenuItem({ directory, locked = false, openPane, t }: Effor
     (fn) => directory.subscribe(fn),
     () => directory.getSnapshot(),
   )
+  const itemRef = useRef<HTMLButtonElement | null>(null)
   const view = effortViewOf(state, t)
+  const effortCount = view.efforts.length
+
+  /**
+   * The shipped ModelSelect hard-codes its effort row before the options slot,
+   * so hiding it is the only way to present one reasoning control. Mark the
+   * exact native row and remove it from the native keyboard query as well:
+   * `display:none` alone would leave the row in the menu's focusable item list.
+   * Cleanup restores the original attributes when the plugin switch turns off.
+   */
+  useLayoutEffect(() => {
+    if (effortCount === 0) return
+    const item = itemRef.current
+    const menu = item?.closest<HTMLElement>('[data-model-menu]')
+    if (item === null || menu === null || menu === undefined) return
+    const nativeRows = Array.from(menu.children).filter((child): child is HTMLButtonElement => (
+      child instanceof HTMLButtonElement
+      && child.getAttribute('role') === 'menuitem'
+      && !child.hasAttribute('data-model-menu-pane')
+    ))
+    const nativeEffort = nativeRows[1]
+    if (nativeEffort === undefined || nativeEffort === item) return
+
+    const wasDisabled = nativeEffort.disabled
+    const previousAriaHidden = nativeEffort.getAttribute('aria-hidden')
+    const hadFocus = document.activeElement === nativeEffort
+    nativeEffort.setAttribute('data-te-native-effort-hidden', 'true')
+    nativeEffort.disabled = true
+    nativeEffort.setAttribute('aria-hidden', 'true')
+    if (hadFocus) {
+      const target = !item.disabled
+        ? item
+        : menu.querySelector<HTMLButtonElement>('button[role="menuitem"]:not([disabled])')
+      target?.focus({ preventScroll: true })
+    }
+    return () => {
+      nativeEffort.removeAttribute('data-te-native-effort-hidden')
+      nativeEffort.disabled = wasDisabled
+      if (previousAriaHidden === null) nativeEffort.removeAttribute('aria-hidden')
+      else nativeEffort.setAttribute('aria-hidden', previousAriaHidden)
+    }
+  }, [effortCount])
+
   if (view.efforts.length === 0) return null
   const title = t('seatReasoningLabel')
   return createElement(
@@ -169,6 +214,7 @@ export function EffortMenuItem({ directory, locked = false, openPane, t }: Effor
     {
       type: 'button',
       role: 'menuitem',
+      ref: itemRef,
       className: css.menuItem,
       'data-seat-menu-item': 'true',
       'data-model-menu-pane': EFFORT_PANE_KEY,
@@ -197,9 +243,16 @@ export function Slider({ directory, load, select, locked = false, t }: SliderPro
   const submittedSelectionRef = useRef<ModelSelection | null>(null)
   const previousRangeBusyRef = useRef<boolean | null>(null)
   const view = effortViewOf(state, t)
-  const { current, efforts, effortIndex, followingModelDefault, currentEffortLabel } = view
-  const rangeValue = effortIndex < 0 ? 0 : effortIndex
-  const rangeEffort = efforts[rangeValue]
+  const { current, efforts, effortIndex, offersModelDefault, followingModelDefault, currentEffortLabel } = view
+  const positions = offersModelDefault
+    ? [
+        { key: 'default', label: t('seatDefaultTick'), isDefault: true },
+        ...efforts.map(effort => ({ key: effort.id, label: effort.name, isDefault: false })),
+      ]
+    : efforts.map(effort => ({ key: effort.id, label: effort.name, isDefault: false }))
+  const maxPosition = positions.length - 1
+  const rangeValue = effortIndex < 0 ? 0 : (offersModelDefault ? effortIndex + 1 : effortIndex)
+  const activePosition = rangeValue > 0 || followingModelDefault ? rangeValue : -1
   const hasDirectoryError = state.status === 'error' && state.error !== null
   /**
    * The native menu computes its `locked` prop from `locked || pending !== null`
@@ -212,8 +265,8 @@ export function Slider({ directory, load, select, locked = false, t }: SliderPro
   const ownPending = sameSelection(state.pending, submittedSelectionRef.current)
   const externallyLocked = locked && !ownPending
   const rangeBusy = externallyLocked || select === undefined
-  const rangeProgress = !followingModelDefault && efforts.length > 1 && effortIndex >= 0
-    ? `${(effortIndex / (efforts.length - 1)) * 100}%`
+  const rangeProgress = maxPosition > 0 && activePosition >= 0
+    ? `${(activePosition / maxPosition) * 100}%`
     : '0%'
 
   useEffect(() => {
@@ -263,7 +316,12 @@ export function Slider({ directory, load, select, locked = false, t }: SliderPro
 
   const onRangeChange = (event: ChangeEvent<HTMLInputElement>): void => {
     if (current === null) return
-    const effort = efforts[Number(event.currentTarget.value)]
+    const position = Number(event.currentTarget.value)
+    if (offersModelDefault && position === 0) {
+      submit({ provider: current.provider, model: current.model })
+      return
+    }
+    const effort = efforts[offersModelDefault ? position - 1 : position]
     if (effort === undefined) return
     submit({ provider: current.provider, model: current.model, reasoningEffort: effort.id })
   }
@@ -296,10 +354,10 @@ export function Slider({ directory, load, select, locked = false, t }: SliderPro
         createElement(
           'span',
           { className: css.rangePips },
-          ...efforts.map((effort, index) => createElement('span', {
-            className: !followingModelDefault && index === effortIndex ? `${css.rangePip} ${css.activePip}` : css.rangePip,
-            key: effort.id,
-            style: { left: `${(index / Math.max(efforts.length - 1, 1)) * 100}%` },
+          ...positions.map((position, index) => createElement('span', {
+            className: index === activePosition ? `${css.rangePip} ${css.activePip}` : css.rangePip,
+            key: position.key,
+            style: { left: `${(index / Math.max(maxPosition, 1)) * 100}%` },
           })),
         ),
       ),
@@ -310,7 +368,7 @@ export function Slider({ directory, load, select, locked = false, t }: SliderPro
         ...followingModelDefault ? { 'data-seat-unset': 'true' } : {},
         type: 'range',
         min: 0,
-        max: efforts.length - 1,
+        max: maxPosition,
         step: 1,
         value: rangeValue,
         disabled: rangeBusy,
@@ -324,16 +382,17 @@ export function Slider({ directory, load, select, locked = false, t }: SliderPro
     createElement(
       'div',
       { className: css.scale, 'data-seat-scale': 'true', key: 'scale' },
-      ...efforts.map((effort, index) => createElement(
+      ...positions.map((position, index) => createElement(
         'span',
         {
-          className: !followingModelDefault && index === effortIndex ? `${css.tick} ${css.activeTick}` : css.tick,
-          ...!followingModelDefault && index === effortIndex ? { 'data-seat-active': 'true' } : {},
-          key: effort.id,
+          className: index === activePosition ? `${css.tick} ${css.activeTick}` : css.tick,
+          ...index === activePosition ? { 'data-seat-active': 'true' } : {},
+          ...position.isDefault ? { 'data-seat-default-position': 'true' } : {},
+          key: position.key,
           // Same fraction the pips use, so a label sits under its own pip.
-          style: { left: `${(index / Math.max(efforts.length - 1, 1)) * 100}%` },
+          style: { left: `${(index / Math.max(maxPosition, 1)) * 100}%` },
         },
-        effort.name,
+        position.label,
       )),
     ),
     hasDirectoryError
