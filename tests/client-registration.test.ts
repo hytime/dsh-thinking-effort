@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 // The production composition, not one package: `src/client/index.ts` is what
 // `lib/client.js` is built from, and it is the only place that combines the
-// settings panel with the Composer seat. Testing a package directly would miss
+// settings panel with the Composer slider menu contribution. Testing a package directly would miss
 // a registration mounted twice (or dropped) at the seam between them.
 import { apply, inject, name } from '../src/client/index.js'
 import { LOCALE_NS } from '../packages/settings-ui/src/client/constants.js'
@@ -25,7 +25,11 @@ function enabledRows(disabled: readonly string[] = []): Array<{ moduleName: stri
   }))
 }
 
-function createHarness(mode: 'modern' | 'legacy', disabled: readonly string[] = []) {
+function createHarness(
+  mode: 'modern' | 'legacy',
+  disabled: readonly string[] = [],
+  availableSlots?: readonly string[],
+) {
   const listeners: Array<(name: string) => void> = []
   const registrations: Array<{ descriptor: Record<string, unknown>; render: unknown }> = []
   const disposed: string[] = []
@@ -39,7 +43,8 @@ function createHarness(mode: 'modern' | 'legacy', disabled: readonly string[] = 
   }
   const effectDisposers: Array<() => void> = []
   const slots = {
-    inject: vi.fn((_name: string, callback: () => (() => void) | undefined) => {
+    inject: vi.fn((name: string, callback: () => (() => void) | undefined) => {
+      if (availableSlots !== undefined && !availableSlots.includes(name)) return () => undefined
       const disposer = callback()
       if (typeof disposer === 'function') effectDisposers.push(disposer)
       return disposer ?? (() => undefined)
@@ -72,7 +77,7 @@ function createHarness(mode: 'modern' | 'legacy', disabled: readonly string[] = 
   }
   const connection = mode === 'legacy' ? { api: { settings: legacySettings } } : {}
   // Modern DSH exposes the `remote.session` Remote namespace (modelCatalog etc.);
-  // legacy transports do not. The seat probes this shape to decide whether to
+  // legacy transports do not. The slider probes this shape to decide whether to
   // declare `remote.session` in its inject list.
   const sessionRemote = mode === 'modern' ? { modelCatalog: vi.fn().mockResolvedValue({ ok: true }) } : undefined
   // The client entry asks the Host which component rows are live before it
@@ -175,7 +180,7 @@ describe('component switches gate the mounted surfaces', () => {
     const harness = createHarness('modern', ['@hytime/dsh-thinking-effort/settings'])
     apply(harness.context)
     await flushSwitches()
-    // The Composer seat is a different row and stays; the settings section must not
+    // The Composer slider is a different row and stays; the settings section must not
     // appear at all, or its navigation entry would open an empty page.
     expect(harness.registrations.filter((entry) => entry.descriptor.name === 'settings.section')).toHaveLength(0)
   })
@@ -237,17 +242,20 @@ describe('component switches gate the mounted surfaces', () => {
     expect(harness.disposed).toContain('slot')
   })
 
-  it('leaves the official composer seat available until the plugin row is enabled', async () => {
+  it('registers the composer slider menu entry only after the plugin row is enabled', async () => {
     const harness = createHarness('modern', [COMPONENT_ROWS.composer.moduleName])
     apply(harness.context)
     await flushSwitches()
-    const seats = () => harness.registrations.filter((entry) => entry.descriptor.name === 'conversation.input.model')
-    expect(seats()).toHaveLength(0)
+    const options = () => harness.registrations.filter((entry) => entry.descriptor.name === 'conversation.input.model.options')
+    const panes = () => harness.registrations.filter((entry) => entry.descriptor.name === 'conversation.input.model.pane')
+    expect(options()).toHaveLength(0)
+    expect(panes()).toHaveLength(0)
 
     harness.inventory.mockResolvedValue({ ok: true, value: { entries: enabledRows() } })
     harness.emitPluginChange()
     await flushSwitches()
-    expect(seats()).toHaveLength(1)
+    expect(options()).toHaveLength(1)
+    expect(panes()).toHaveLength(1)
   })
 })
 
@@ -272,7 +280,7 @@ describe('client registration through the guarded context', () => {
       slots,
       connection: {},
       locale,
-      // The composer seat needs the optional directory service; without it
+      // The composer slider needs the optional directory service; without it
       // only the settings mount's two slots register (asserted below).
       modelDirectories: undefined,
     }
@@ -864,8 +872,8 @@ describe('client registration', () => {
     expect(harness.context.on).toHaveBeenCalledWith('internal/service', expect.any(Function))
     expect(harness.slots.inject).toHaveBeenCalledWith('settings.section', expect.any(Function))
     expect(harness.slots.inject).toHaveBeenCalledWith('shell.overlay', expect.any(Function))
-    expect(harness.slots.inject).toHaveBeenCalledWith('conversation.input.model', expect.any(Function))
-    expect(harness.registrations).toHaveLength(3)
+    expect(harness.slots.inject).toHaveBeenCalledWith('conversation.input.model.pane', expect.any(Function))
+    expect(harness.registrations).toHaveLength(4)
     expect(harness.registrations[0]?.descriptor).toMatchObject({
       name: 'settings.section',
       id: 'thinking-effort',
@@ -878,55 +886,66 @@ describe('client registration', () => {
       order: 40,
     })
     expect(harness.registrations[2]?.descriptor).toMatchObject({
-      name: 'conversation.input.model',
-      priority: -10,
+      name: 'conversation.input.model.pane',
+      key: 'thinking-effort-slider',
       locale: LOCALE_NS,
     })
-  })
-
-  it('registers the composer seat with an injected directory face', async () => {
-    const harness = createHarness('modern')
-    apply(harness.context)
-    await flushSwitches()
-
-    const descriptor = harness.registrations[2]?.descriptor
-    expect(descriptor).toMatchObject({
-      name: 'conversation.input.model',
-      priority: -10,
+    expect(harness.registrations[2]?.descriptor).not.toHaveProperty('children')
+    expect(harness.registrations[3]?.descriptor).toMatchObject({
+      name: 'conversation.input.model.options',
+      id: 'thinking-effort-slider',
       locale: LOCALE_NS,
     })
-    expect(harness.slots.inject).toHaveBeenCalledWith('conversation.input.model', expect.any(Function))
+    expect(harness.registrations[3]?.descriptor).not.toHaveProperty('children')
   })
 
-  it('declares the child slots it takes over, so their entries keep a render site', async () => {
-    // Issue #84: `conversation.input.model` is a SINGLE slot, so winning it makes
-    // the shipped selector inactive — and the shipped selector is what DECLARES
-    // `conversation.input.model.options` and `.pane`. A child slot whose declaring
-    // entry stopped rendering has no render site, so entries appended there stay
-    // registered and silently vanish (Agent Team's switch among them).
+  it('registers the slider only through the native model menu options and pane slots', async () => {
     const harness = createHarness('modern')
     apply(harness.context)
     await flushSwitches()
 
-    const descriptor = harness.registrations[2]?.descriptor as { children?: Record<string, unknown> } | undefined
-    expect(descriptor?.children).toEqual({
-      'conversation.input.model.label': { kind: 'single', scope: 'session', inline: true },
-      'conversation.input.model.options': { kind: 'list', scope: 'session' },
-      'conversation.input.model.pane': { kind: 'keyed', scope: 'session' },
+    const options = harness.registrations.find(({ descriptor }) => descriptor.name === 'conversation.input.model.options')?.descriptor
+    const pane = harness.registrations.find(({ descriptor }) => descriptor.name === 'conversation.input.model.pane')?.descriptor
+    expect(options).toMatchObject({
+      name: 'conversation.input.model.options',
+      id: 'thinking-effort-slider',
+      locale: LOCALE_NS,
     })
+    expect(options).not.toHaveProperty('children')
+    expect(pane).toMatchObject({
+      name: 'conversation.input.model.pane',
+      key: 'thinking-effort-slider',
+      locale: LOCALE_NS,
+    })
+    expect(pane).not.toHaveProperty('children')
+    expect(harness.registrations.some(({ descriptor }) => descriptor.name === 'conversation.input.model')).toBe(false)
+    expect(harness.registrations.some(({ descriptor }) => descriptor.name === 'conversation.input.activity')).toBe(false)
+    expect(harness.slots.inject).not.toHaveBeenCalledWith('conversation.input.activity', expect.any(Function))
+    expect(harness.slots.inject).not.toHaveBeenCalledWith('conversation.input.model', expect.any(Function))
+    expect(harness.slots.inject).toHaveBeenCalledWith('conversation.input.model.pane', expect.any(Function))
   })
 
-  it('shadows the shipped model seat on purpose, so the priority must stay below 0', async () => {
+  it('keeps the shipped model selector unshadowed', async () => {
     const harness = createHarness('modern')
     apply(harness.context)
     await flushSwitches()
 
-    // `conversation.input.model` is a SINGLE slot, and its winner is the FIRST
-    // entry in ASCENDING priority order, so a negative priority SHADOWS the
-    // shipped ModelSelect (priority 0). Renaming this to a positive value would
-    // silently hand the seat back to the official component and hide the slider.
-    const descriptor = harness.registrations[2]?.descriptor
-    expect(descriptor?.priority).toBeLessThan(0)
+    expect(harness.registrations.some(({ descriptor }) => descriptor.name === 'conversation.input.model')).toBe(false)
+    for (const registration of harness.registrations) {
+      expect(registration.descriptor).not.toHaveProperty('children')
+    }
+  })
+
+  it('does not expose a slider menu entry before the native pane slot exists', async () => {
+    // DSH 0.2.2 exposes model.options without model.pane. Registering the entry
+    // there would create a menu row that opens an empty detail pane.
+    const harness = createHarness('modern', [], ['conversation.input.model.options'])
+    apply(harness.context)
+    await flushSwitches()
+
+    expect(harness.registrations.some(({ descriptor }) => descriptor.name === 'conversation.input.model.options')).toBe(false)
+    expect(harness.registrations.some(({ descriptor }) => descriptor.name === 'conversation.input.model.pane')).toBe(false)
+    expect(harness.slots.inject).toHaveBeenCalledWith('conversation.input.model.pane', expect.any(Function))
   })
 
   it('registers a render factory for the provider compatibility settings surface', async () => {
@@ -954,7 +973,7 @@ describe('client registration', () => {
     const settings = element.props?.settings
     expect(settings).toBeDefined()
     const registrationsBefore = harness.registrations.length
-    expect(registrationsBefore).toBe(3)
+    expect(registrationsBefore).toBe(4)
     // No service yet: the live view resolves to nothing instead of `formFor`
     // being absent, which is what lets the lookup below start working.
     expect(settings?.formFor?.(PLUGIN_ENTRY_ID)).toBeUndefined()
@@ -979,7 +998,7 @@ describe('client registration', () => {
     await flushSwitches()
 
     expect(harness.context.on).toHaveBeenCalledWith('internal/service', expect.any(Function))
-    expect(harness.registrations).toHaveLength(3)
+    expect(harness.registrations).toHaveLength(4)
     const render = harness.registrations[0]?.render
     const element = (render as () => { props?: { settings?: { describe: () => Promise<unknown> } } })()
     await element.props?.settings?.describe()
@@ -994,35 +1013,69 @@ describe('client registration', () => {
     expect(harness.register).toHaveBeenCalledWith(LOCALE_NS, expect.objectContaining({ zh: expect.any(Object), en: expect.any(Object), ja: expect.any(Object), ko: expect.any(Object) }))
     expect(harness.addLanguage).toHaveBeenCalledTimes(2)
     harness.disposeAllEffects()
-    expect(harness.disposed).toEqual(['slot', 'slot', 'slot', 'ko', 'ja', 'dictionary'])
+    expect(harness.disposed).toEqual(['slot', 'slot', 'slot', 'slot', 'ko', 'ja', 'dictionary'])
   })
 
-  it('injects the per-session directory store and verbs into the composer seat', async () => {
+  it('injects the per-session directory store and verbs into the slider entry and pane', async () => {
     const harness = createHarness('modern')
     apply(harness.context)
     await flushSwitches()
 
     expect(harness.context.get).toHaveBeenCalledWith('modelDirectories')
-    const descriptor = harness.registrations[2]?.descriptor as { inject?: (sessionId: string) => unknown }
-    expect(descriptor?.inject).toEqual(expect.any(Function))
+    const optionRegistration = harness.registrations.find(({ descriptor }) => (
+      descriptor.name === 'conversation.input.model.options'
+    ))
+    const paneRegistration = harness.registrations.find(({ descriptor }) => (
+      descriptor.name === 'conversation.input.model.pane'
+    ))
+    const optionDescriptor = optionRegistration?.descriptor as { inject?: (sessionId: string) => unknown } | undefined
+    const paneDescriptor = paneRegistration?.descriptor as { inject?: (sessionId: string) => unknown } | undefined
+    expect(optionDescriptor?.inject).toEqual(expect.any(Function))
+    expect(paneDescriptor?.inject).toEqual(expect.any(Function))
 
-    const face = descriptor?.inject?.('session-1') as { directory: { getSnapshot: () => { status: string } }; load: () => void; select: unknown }
+    const face = paneDescriptor?.inject?.('session-1') as { directory: { getSnapshot: () => { status: string } }; load: () => void; select: unknown }
+    const optionFace = optionDescriptor?.inject?.('session-1') as typeof face
+    expect(optionFace).toEqual(expect.objectContaining({ load: expect.any(Function), select: expect.any(Function) }))
+    expect(optionFace.directory).toBe(face.directory)
     expect(face).toEqual(expect.objectContaining({ load: expect.any(Function), select: expect.any(Function) }))
     expect(face.directory.getSnapshot()).toEqual({ status: 'idle' })
     expect(harness.modelDirectories.directoryFor).toHaveBeenCalledWith('session-1')
     // The injected `directory` is the store itself — what useSyncExternalStore
     // consumes — while load/select close over the owning controller.
     expect(harness.directory.store).toBe(face.directory)
+
+    const openPane = vi.fn()
+    const renderOption = optionRegistration?.render as ((props: Record<string, unknown>) => { props: Record<string, unknown> }) | undefined
+    const renderPane = paneRegistration?.render as ((props: Record<string, unknown>) => { props: Record<string, unknown> }) | undefined
+    expect(renderOption).toEqual(expect.any(Function))
+    expect(renderPane).toEqual(expect.any(Function))
+    const optionElement = renderOption?.({ ...face, locked: true, openPane })
+    expect(optionElement?.props).toEqual(expect.objectContaining({
+      directory: face.directory,
+      locked: true,
+      openPane,
+      t: expect.any(Function),
+    }))
+    expect(optionElement?.props).not.toHaveProperty('modelPicker')
+    const paneElement = renderPane?.({ ...face, locked: true })
+    expect(paneElement?.props).toEqual(expect.objectContaining({
+      directory: face.directory,
+      load: face.load,
+      select: face.select,
+      locked: true,
+      t: expect.any(Function),
+    }))
+    expect(paneElement?.props).not.toHaveProperty('modelPicker')
   })
 
-  it('skips the composer seat when the modelDirectories service is absent', async () => {
+  it('skips the composer slider when the modelDirectories service is absent', async () => {
     const registrations: Array<{ descriptor: Record<string, unknown> }> = []
     const listeners: Array<(name: string) => void> = []
     const calls: string[] = []
     // `remoteSettings` starts unresolved so the settings mount path can be
-    // announced AFTER apply. `registerComposerSeat` runs at the top of apply and
-    // declares modelDirectories via inject; because that service is absent the
-    // inject callback never fires, so only the settings mount's slots register.
+    // announced AFTER apply. The model-directory probe runs at the top of apply;
+    // because that service is absent, the slider plugin does not mount, so only
+    // the settings mount's slots register.
     let remoteSettings: unknown
     const slots = {
       inject: vi.fn((_name: string, callback: () => void) => callback()),
@@ -1070,13 +1123,13 @@ describe('client registration', () => {
 
     apply(context as Parameters<typeof apply>[0])
     await flushSwitches()
-    // The seat declares modelDirectories through inject, so it is probed at
-    // apply time; because the injected service is absent, the seat is skipped.
+    // The slider declares modelDirectories through inject, so it is probed at
+    // apply time; because the injected service is absent, it is skipped.
     expect(calls).toContain('modelDirectories')
     expect(registrations).toHaveLength(0)
 
     // Announce a working settings service: mount now runs and the settings
-    // mount's slots register; the seat stays absent (modelDirectories missing).
+    // mount's slots register; the slider stays absent (modelDirectories missing).
     remoteSettings = { describe: vi.fn(), mutate: vi.fn() }
     for (const listener of listeners) listener('remote:settings')
 

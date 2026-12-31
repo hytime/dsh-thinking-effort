@@ -1,11 +1,77 @@
-.root {
-  position: relative;
+/* Native model-menu contribution: one row and its slider detail pane. */
+
+.menuItem {
   display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
   min-width: 0;
+  height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--dsw-radius-md);
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:hover:not(:disabled),
+.menuItem:focus-visible {
+  background: var(--dsw-alias-interactive-bg-hover);
+  outline: none;
+}
+
+.menuItem:disabled {
+  color: var(--dsw-alias-label-dimmed);
+  cursor: default;
+}
+
+.menuLabel {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menuValue {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-tertiary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menuChevron {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-left: 2px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  color: var(--dsw-alias-label-tertiary);
+  transform: rotate(-45deg);
+}
+
+.root {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  gap: 10px;
+  padding: 2px 8px 4px;
   color: var(--dsw-alias-label-primary);
 
   --te-panel-surface: var(--dsw-alias-bg-layer-1);
-    /* A native range keeps the thumb whole box inside the track, so its centre
+
+  /* A native range keeps the thumb whole box inside the track, so its centre
      travels only [half a thumb, width - half a thumb] — the thumb fixes the
      inset at both ends, and --te-pip-half is half a 14px pip, which is how
      far the end labels sit out from their pips centres. */
@@ -13,37 +79,11 @@
 
   --te-pip-half: 7px;
 
-  --te-menu-pad: 4px;
-
-  --te-panel-pad: 12px;
-
   font-size: var(--dsh-content-font-size-secondary, 13px);
   line-height: calc(20px + var(--dsh-content-font-delta-secondary, 0px));
 }
 
-.panel {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 8px);
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  width: min(336px, calc(100vw - 32px));
-  max-width: calc(100vw - 32px);
-  gap: 10px;
-
-  padding: var(--te-panel-pad);
-  border: 0;
-
-  border-radius: var(--dsw-radius-lg);
-  background: var(--te-panel-surface);
-  color: var(--dsw-alias-label-primary);
-  --dsw-elevation-stroke-color: var(--dsw-alias-border-l1);
-  box-shadow: var(--dsw-elevation-prominent);
-}
-
-.reasoning {
+.header {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -51,12 +91,14 @@
   gap: 12px;
 }
 
-.reasoningLabel {
+.headerLabel {
   color: var(--dsw-alias-label-primary);
   font-weight: 600;
 }
 
 .currentEffort {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   color: var(--dsw-alias-brand-primary);
   font-weight: 600;
@@ -206,7 +248,6 @@
   to { transform: translateX(360px); }
 }
 
-
 /* The labels take their fractions from the same track the pips do, so .scale is
    inset by the track inset — as a margin, not a padding: an absolutely
    positioned child resolves left: N% against the padding box, so padding here
@@ -234,9 +275,7 @@
 /* The end labels are anchored by their outward edge to the outer edge of their
     own pip rather than centred on it: a pip only sits 9px in from the content
     edge and "Max" is 12.2px half its width, so centring overruns by 3.2px. The
-    panel padding cancels out of that comparison, and the label would have to
-    drop to 9.6px to fit — below the smallest step the host defines. The :not()
-    keeps a single-label scale centred. */
+    :not() keeps a single-label scale centred. */
 .tick:first-child:not(:last-child) {
   text-align: left;
   transform: translateX(calc(-1 * var(--te-pip-half)));
@@ -252,345 +291,16 @@
   font-weight: 600;
 }
 
-.followDefault {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  align-self: stretch;
-  min-height: 32px;
-  margin: 0;
-  padding: 4px 8px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--dsw-alias-label-secondary);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.followDefault::before {
-  width: 14px;
-  height: 14px;
-  flex: 0 0 14px;
-  border: 2px solid var(--dsw-alias-border-l1);
-  border-radius: 50%;
-  background: var(--te-panel-surface);
-  box-sizing: border-box;
-  content: '';
-}
-
-.followDefault:hover:not(:disabled) {
-  background: var(--dsw-alias-interactive-bg-hover);
-}
-
-.followDefaultActive {
-  color: var(--dsw-alias-brand-primary-new-colorprimary-new-color);
-  font-weight: 600;
-}
-
-.followDefaultActive::before {
-  border-color: var(--dsw-alias-brand-primary-new-colorprimary-new-color);
-  box-shadow: inset 0 0 0 3px var(--te-panel-surface);
-  background: var(--dsw-alias-brand-primary-new-colorprimary-new-color);
-}
-
 .empty {
+  padding: 8px;
   color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .error {
+  padding: 8px;
   color: var(--dsw-alias-state-error-primary);
-}
-
-.modelRow,
-.chip {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  border: 0;
-  color: var(--dsw-alias-label-primary);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.modelRow {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 44px;
-  margin: 2px -8px -4px;
-  padding: 0 8px;
-  border-top: 0.5px solid var(--dsw-alias-border-l1);
-  background: transparent;
-  border-radius: 4px;
-  box-sizing: border-box;
-}
-
-.modelRow:hover:not(:disabled) {
-  background: var(--dsw-alias-interactive-bg-hover);
-}
-
-.modelLabel {
-  flex: 0 0 auto;
-  color: var(--dsw-alias-label-secondary);
-}
-
-.modelName,
-.chipModel {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.modelName {
-  flex: 1 1 auto;
-  min-width: 0;
-  text-align: right;
-}
-
-.modelRowButton {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.modelRowButton:disabled {
-  color: var(--dsw-alias-label-dimmed);
-  cursor: default;
-}
-
-.modelSelect {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.modelGroup + .modelGroup {
-  margin-top: 4px;
-}
-
-.modelGroupLabel {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.modelMenu {
-  position: absolute;
-
-  right: var(--te-panel-pad);
-  bottom: 58px;
-  left: var(--te-panel-pad);
-  z-index: 2;
-
-  max-height: min(220px, 100vh - 96px);
-
-  overflow: auto;
-
-  scrollbar-gutter: stable;
-  padding: var(--te-menu-pad);
-  border: 0;
-
-  border-radius: var(--dsw-radius-lg);
-
-  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
-  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
-
-  --te-panel-surface: var(--dsw-alias-bg-layer-2);
-  background: var(--te-panel-surface);
-  box-shadow: var(--dsw-elevation-prominent);
-  color: var(--dsw-alias-label-primary);
-}
-
-
-.modelSearch {
-  width: 100%;
-  height: 32px;
-  margin-bottom: 4px;
-  padding: 0 8px;
-  border: 0.5px solid var(--dsw-alias-border-l4);
-  border-radius: var(--dsw-radius-sm);
-  background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-label-primary);
-  font: inherit;
-  outline: none;
-}
-
-
-.modelSearch:focus {
-  border-color: var(--dsw-alias-state-business-primary);
-}
-
-.modelGroupToggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-
-  padding: calc(4px + var(--te-menu-pad)) 7px 2px;
-  border: 0;
-  border-radius: var(--dsw-radius-md);
-
-  background: var(--te-panel-surface);
-  color: var(--dsw-alias-label-tertiary);
-  font-family: inherit;
-  font-size: 11px;
-
-  font-weight: 500;
-  line-height: 16px;
-  text-align: left;
-  cursor: pointer;
-    /* top: 0 would pin to the scrollport, which is the menu padding box, so the
-     padding itself stayed uncovered and rows scrolled through it. The leading
-     pad carries that offset so the text still clears the menu edge. */
-  position: sticky;
-  top: calc(-1 * var(--te-menu-pad));
-  z-index: 1;
-}
-
-.modelGroupToggle:hover,
-.modelGroupToggle:focus-visible {
-    /* #ffffff14 in the dark theme — 8% white, fully translucent. The background
-     shorthand would replace the fill outright and turn the stuck heading
-     see-through, so the token is layered on top of it instead. */
-  background-color: var(--te-panel-surface);
-  background-image: linear-gradient(var(--dsw-alias-interactive-bg-hover), var(--dsw-alias-interactive-bg-hover));
-  outline: 0;
-}
-
-.modelGroupChevron {
-  width: 7px;
-  height: 7px;
-
-  flex: 0 0 auto;
-  margin-left: 8px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-
-  transform: rotate(45deg) translateY(-2px);
-  transition: transform 140ms ease;
-}
-
-.modelGroupChevronOpen {
-  transform: rotate(225deg) translateY(2px);
-}
-
-.modelNoResults {
-  padding: 16px 8px;
-  color: var(--dsw-alias-label-tertiary);
-  text-align: center;
-}
-
-.modelOption {
-
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-height: 34px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--dsw-radius-md);
-  background: transparent;
-  color: var(--dsw-alias-label-primary);
-  font-family: inherit;
-  font-size: 13px;
-  line-height: 20px;
-  text-align: left;
-  cursor: pointer;
-}
-
-.modelOption:hover,
-.modelOption:focus-visible {
-  background: var(--dsw-alias-interactive-bg-hover);
-  outline: 0;
-}
-
-.modelOptionSelected {
-  color: var(--dsw-alias-brand-primary-new-colorprimary-new-color);
-  font-weight: 600;
-}
-
-.chevron {
-  display: grid;
-  place-items: center;
-  flex: 0 0 14px;
-  height: 14px;
-  margin-left: 8px;
-  color: var(--dsw-alias-label-secondary);
-}
-
-.chevron::before {
-  display: block;
-  width: 6px;
-  height: 6px;
-  border-right: 1px solid currentColor;
-  border-bottom: 1px solid currentColor;
-  content: '';
-  transform: rotate(45deg) translateY(-2px);
-  transition: transform 140ms ease;
-}
-
-
-.chevronOpen::before {
-  transform: rotate(225deg) translateY(-2px);
-}
-
-.chip {
-  width: fit-content;
-  max-width: min(360px, calc(100vw - 80px));
-  height: 28px;
-  padding: 0 8px;
-  border-radius: 14px;
-  background: var(--dsw-alias-interactive-bg-hover);
-  corner-shape: round;
-}
-
-.chip:hover:not(:disabled) {
-  background: var(--dsw-alias-interactive-bg-hover-accent);
-}
-
-.chipModel {
-  flex: 1 1 auto;
-}
-
-.chipEffort {
-  flex: 0 0 auto;
-  margin-left: 6px;
-  padding-left: 6px;
-  border-left: 0.5px solid var(--dsw-alias-border-l1);
-  color: var(--dsw-alias-label-secondary);
-  white-space: nowrap;
-}
-
-
-.modelRow:has(.modelRowButton:focus-visible),
-.chip:focus-visible,
-.followDefault:focus-visible {
-  outline: 2px solid var(--dsw-alias-brand-primary);
-  outline-offset: 2px;
-}
-
-.modelRow:disabled,
-.chip:disabled,
-.followDefault:disabled {
-  color: var(--dsw-alias-label-dimmed);
-  cursor: default;
+  font-size: 12px;
+  line-height: 18px;
 }

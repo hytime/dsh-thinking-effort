@@ -1,5 +1,5 @@
 /**
- * Model-directory shapes shared by the compat layer and the Composer seat.
+ * Model-directory shapes shared by the compat layer and the Composer slider.
  *
  * These types live in `kit` rather than in the client package because
  * `src/compat/**` consumes them: the version adapter decides which directory
@@ -10,7 +10,7 @@
  * The shapes are a local minimal mirror of the official catalog
  * (`deepseek-harness packages/api/session-controller/src/types.ts`). The
  * official type package is deliberately not a dependency; runtime values reach
- * the Composer seat only through its own seam assertion.
+ * the slider only through its own seam assertion.
  */
 
 /** One reasoning-effort option a model declares. */
@@ -41,14 +41,14 @@ export interface ModelProviderGroup {
   readonly models: readonly ModelCatalogModel[]
 }
 
-/** The route a Composer seat selects. */
+/** The route a Composer slider selection targets. */
 export interface ModelSelection {
   readonly provider: string
   readonly model: string
   readonly reasoningEffort?: string
 }
 
-/** The directory store's coarse state, as the seat renders it. */
+/** The directory store's coarse state, as the slider pane renders it. */
 export type ModelDirectoryStatus = 'idle' | 'loading' | 'ready' | 'selecting' | 'error'
 
 /** One provider whose catalog could not be read. */
@@ -58,7 +58,7 @@ export interface ModelCatalogFailure {
   readonly message: string
 }
 
-/** The whole snapshot one Composer seat renders from. */
+/** The whole snapshot the slider pane renders from. */
 export interface ModelDirectoryState {
   readonly current: ModelSelection | null
   readonly routable: boolean | null
