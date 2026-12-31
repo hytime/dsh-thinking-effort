@@ -1,5 +1,12 @@
 /* Native model-menu contribution: one row and its slider detail pane. */
 
+/* ModelSelect owns its native reasoning row before the options slot. While the
+   plugin entry is mounted it marks that exact row (and disables it so the
+   menu's keyboard query skips it), leaving one visible reasoning entry. */
+[data-model-menu][role="menu"] > button[role="menuitem"][data-te-native-effort-hidden] {
+  display: none !important;
+}
+
 .menuItem {
   display: flex;
   align-items: center;

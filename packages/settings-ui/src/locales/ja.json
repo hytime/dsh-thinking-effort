@@ -138,6 +138,7 @@
   "seatNoEfforts": "現在のモデルには推論レベルの指定がありません",
   "seatError": "モデルディレクトリの読み込みに失敗しました：{message}",
   "seatFollowDefault": "モデルの既定値に従う",
+  "seatDefaultTick": "デフォルト",
   "seatSliderLabel": "推論強度",
   "seatReasoningLabel": "強度",
   "seatErrorAction": "モデル操作に失敗しました：{message}",

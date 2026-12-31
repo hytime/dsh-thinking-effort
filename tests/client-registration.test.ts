@@ -180,9 +180,10 @@ describe('component switches gate the mounted surfaces', () => {
     const harness = createHarness('modern', ['@hytime/dsh-thinking-effort/settings'])
     apply(harness.context)
     await flushSwitches()
-    // The Composer slider is a different row and stays; the settings section must not
-    // appear at all, or its navigation entry would open an empty page.
+    // The Composer slider is a different row and stays; neither settings entry
+    // may appear, or navigation would open an empty page.
     expect(harness.registrations.filter((entry) => entry.descriptor.name === 'settings.section')).toHaveLength(0)
+    expect(harness.registrations.filter((entry) => entry.descriptor.name === 'plugins.bundle.settings')).toHaveLength(0)
   })
 
   it('registers the panel when its row is on', async () => {
@@ -229,17 +230,48 @@ describe('component switches gate the mounted surfaces', () => {
     apply(harness.context)
     await flushSwitches()
     const sections = () => harness.registrations.filter((entry) => entry.descriptor.name === 'settings.section')
+    const bundleSettings = () => harness.registrations.filter((entry) => entry.descriptor.name === 'plugins.bundle.settings')
     expect(sections()).toHaveLength(0)
+    expect(bundleSettings()).toHaveLength(0)
 
     harness.inventory.mockResolvedValue({ ok: true, value: { entries: enabledRows() } })
     harness.emitPluginChange()
     await flushSwitches()
     expect(sections()).toHaveLength(1)
+    expect(bundleSettings()).toHaveLength(1)
 
     harness.inventory.mockResolvedValue({ ok: true, value: { entries: enabledRows([COMPONENT_ROWS.settings.moduleName]) } })
     harness.emitPluginChange()
     await flushSwitches()
-    expect(harness.disposed).toContain('slot')
+    expect(harness.disposed.filter((entry) => entry === 'slot')).toHaveLength(2)
+  })
+
+  it('embeds the settings editor in this package plugin configuration page only', async () => {
+    const harness = createHarness('modern')
+    apply(harness.context)
+    await flushSwitches()
+
+    expect(harness.slots.inject).toHaveBeenCalledWith('plugins.bundle.settings', expect.any(Function))
+    const registration = harness.registrations.find((entry) => entry.descriptor.name === 'plugins.bundle.settings')
+    expect(registration?.descriptor).toMatchObject({
+      name: 'plugins.bundle.settings',
+      id: 'thinking-effort-settings',
+    })
+    const render = registration?.render as ((props: { subject: unknown }) => { props?: Record<string, unknown> } | null) | undefined
+    expect(render).toEqual(expect.any(Function))
+    expect(render?.({ subject: { kind: 'bundle', pkg: { name: 'another-plugin' } } })).toBeNull()
+    expect(render?.({ subject: { kind: 'row', pkg: { name }, row: { rowId: 'thinking-effort-settings' } } })).toBeNull()
+
+    const element = render?.({ subject: { kind: 'bundle', pkg: { name } } })
+    expect(element).not.toBeNull()
+    expect(element?.props).toEqual(expect.objectContaining({
+      settings: expect.any(Object),
+      locale: expect.any(Object),
+      t: expect.any(Function),
+      takeoverRuntime: expect.any(Object),
+      switches: expect.any(Object),
+      onMounted: expect.any(Function),
+    }))
   })
 
   it('registers the composer slider menu entry only after the plugin row is enabled', async () => {
@@ -328,12 +360,16 @@ describe('client registration through the guarded context', () => {
     // Cordis 4.2.2+ normalizes the internal/service payload to the colon form.
     for (const listener of listeners) listener('remote:settings')
 
-    expect(registrations).toHaveLength(2)
+    expect(registrations).toHaveLength(3)
     expect(registrations[0]?.descriptor).toMatchObject({
       name: 'settings.section',
       id: 'thinking-effort',
     })
     expect(registrations[1]?.descriptor).toMatchObject({
+      name: 'plugins.bundle.settings',
+      id: 'thinking-effort-settings',
+    })
+    expect(registrations[2]?.descriptor).toMatchObject({
       name: 'shell.overlay',
       id: 'thinking-effort-legacy-migration',
     })
@@ -872,8 +908,9 @@ describe('client registration', () => {
     expect(harness.context.on).toHaveBeenCalledWith('internal/service', expect.any(Function))
     expect(harness.slots.inject).toHaveBeenCalledWith('settings.section', expect.any(Function))
     expect(harness.slots.inject).toHaveBeenCalledWith('shell.overlay', expect.any(Function))
+    expect(harness.slots.inject).toHaveBeenCalledWith('plugins.bundle.settings', expect.any(Function))
     expect(harness.slots.inject).toHaveBeenCalledWith('conversation.input.model.pane', expect.any(Function))
-    expect(harness.registrations).toHaveLength(4)
+    expect(harness.registrations).toHaveLength(5)
     expect(harness.registrations[0]?.descriptor).toMatchObject({
       name: 'settings.section',
       id: 'thinking-effort',
@@ -881,22 +918,27 @@ describe('client registration', () => {
       locale: LOCALE_NS,
     })
     expect(harness.registrations[1]?.descriptor).toMatchObject({
+      name: 'plugins.bundle.settings',
+      id: 'thinking-effort-settings',
+      order: 12,
+    })
+    expect(harness.registrations[2]?.descriptor).toMatchObject({
       name: 'shell.overlay',
       id: 'thinking-effort-legacy-migration',
       order: 40,
     })
-    expect(harness.registrations[2]?.descriptor).toMatchObject({
+    expect(harness.registrations[3]?.descriptor).toMatchObject({
       name: 'conversation.input.model.pane',
       key: 'thinking-effort-slider',
       locale: LOCALE_NS,
     })
-    expect(harness.registrations[2]?.descriptor).not.toHaveProperty('children')
-    expect(harness.registrations[3]?.descriptor).toMatchObject({
+    expect(harness.registrations[3]?.descriptor).not.toHaveProperty('children')
+    expect(harness.registrations[4]?.descriptor).toMatchObject({
       name: 'conversation.input.model.options',
       id: 'thinking-effort-slider',
       locale: LOCALE_NS,
     })
-    expect(harness.registrations[3]?.descriptor).not.toHaveProperty('children')
+    expect(harness.registrations[4]?.descriptor).not.toHaveProperty('children')
   })
 
   it('registers the slider only through the native model menu options and pane slots', async () => {
@@ -973,7 +1015,7 @@ describe('client registration', () => {
     const settings = element.props?.settings
     expect(settings).toBeDefined()
     const registrationsBefore = harness.registrations.length
-    expect(registrationsBefore).toBe(4)
+    expect(registrationsBefore).toBe(5)
     // No service yet: the live view resolves to nothing instead of `formFor`
     // being absent, which is what lets the lookup below start working.
     expect(settings?.formFor?.(PLUGIN_ENTRY_ID)).toBeUndefined()
@@ -998,7 +1040,7 @@ describe('client registration', () => {
     await flushSwitches()
 
     expect(harness.context.on).toHaveBeenCalledWith('internal/service', expect.any(Function))
-    expect(harness.registrations).toHaveLength(4)
+    expect(harness.registrations).toHaveLength(5)
     const render = harness.registrations[0]?.render
     const element = (render as () => { props?: { settings?: { describe: () => Promise<unknown> } } })()
     await element.props?.settings?.describe()
@@ -1013,7 +1055,7 @@ describe('client registration', () => {
     expect(harness.register).toHaveBeenCalledWith(LOCALE_NS, expect.objectContaining({ zh: expect.any(Object), en: expect.any(Object), ja: expect.any(Object), ko: expect.any(Object) }))
     expect(harness.addLanguage).toHaveBeenCalledTimes(2)
     harness.disposeAllEffects()
-    expect(harness.disposed).toEqual(['slot', 'slot', 'slot', 'slot', 'ko', 'ja', 'dictionary'])
+    expect(harness.disposed).toEqual(['slot', 'slot', 'slot', 'slot', 'slot', 'ko', 'ja', 'dictionary'])
   })
 
   it('injects the per-session directory store and verbs into the slider entry and pane', async () => {
@@ -1133,9 +1175,10 @@ describe('client registration', () => {
     remoteSettings = { describe: vi.fn(), mutate: vi.fn() }
     for (const listener of listeners) listener('remote:settings')
 
-    expect(registrations).toHaveLength(2)
+    expect(registrations).toHaveLength(3)
     expect(registrations[0]?.descriptor?.name).toBe('settings.section')
-    expect(registrations[1]?.descriptor?.name).toBe('shell.overlay')
+    expect(registrations[1]?.descriptor?.name).toBe('plugins.bundle.settings')
+    expect(registrations[2]?.descriptor?.name).toBe('shell.overlay')
     expect(slots.inject).not.toHaveBeenCalledWith('conversation.input.model', expect.any(Function))
   })
 })

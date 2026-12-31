@@ -12,6 +12,7 @@ const dictionary: Record<string, string> = {
   seatNoEfforts: '当前模型未提供推理档位',
   seatError: '模型目录加载失败：{message}',
   seatFollowDefault: '跟随模型默认',
+  seatDefaultTick: '默认',
   seatSliderLabel: '推理档位',
   seatReasoningLabel: '推理等级',
   seatErrorAction: '模型操作失败：{message}',
@@ -107,6 +108,35 @@ function renderMenuItem(props: EffortMenuItemProps) {
   return { container, root }
 }
 
+/**
+ * Minimal native model-menu root in the shipped DOM order: native model row,
+ * native effort row, then slot options. The plugin entry is rendered as a
+ * sibling of the native rows, as it is through the real menu's options slot.
+ */
+function NativeModelMenu(
+  props: EffortMenuItemProps & { readonly includePlugin?: boolean },
+) {
+  const { directory, t, openPane, includePlugin = true } = props
+  return createElement(
+    'div',
+    { role: 'menu', 'data-model-menu': '' },
+    createElement('button', { type: 'button', role: 'menuitem', 'data-native-row': 'model' }, '模型'),
+    createElement('button', { type: 'button', role: 'menuitem', 'data-native-row': 'effort' }, '推理等级'),
+    createElement('button', { type: 'button', role: 'menuitem', 'data-model-menu-pane': 'agent-team' }, '智能体团队协作'),
+    includePlugin ? createElement(EffortMenuItem, { directory, openPane, t }) : null,
+  )
+}
+
+function renderNativeMenu(props: EffortMenuItemProps & { readonly includePlugin?: boolean }) {
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  act(() => {
+    root.render(createElement(NativeModelMenu, props))
+  })
+  return { container, root }
+}
+
 function dispose(root: ReturnType<typeof createRoot>, container: HTMLDivElement): void {
   act(() => root.unmount())
   container.remove()
@@ -118,6 +148,75 @@ afterEach(() => {
 })
 
 describe('effort menu entry', () => {
+  it('hides the native effort row while mounted and removes it from keyboard navigation', () => {
+    const directory = createSnapshotStore(state())
+    const { container, root } = renderNativeMenu({ directory, t, openPane: vi.fn() })
+    const menu = container.querySelector('[data-model-menu]') as HTMLDivElement
+    const model = menu.querySelector('[data-native-row="model"]') as HTMLButtonElement
+    const nativeEffort = menu.querySelector('[data-native-row="effort"]') as HTMLButtonElement
+    const team = menu.querySelector('[data-model-menu-pane="agent-team"]') as HTMLButtonElement
+    const plugin = menu.querySelector('[data-seat-menu-item]') as HTMLButtonElement
+
+    expect(nativeEffort.hasAttribute('data-te-native-effort-hidden')).toBe(true)
+    expect(nativeEffort.disabled).toBe(true)
+    expect(nativeEffort.getAttribute('aria-hidden')).toBe('true')
+    expect(model.disabled).toBe(false)
+    expect(model.hasAttribute('data-te-native-effort-hidden')).toBe(false)
+    expect(team.disabled).toBe(false)
+    expect(plugin.disabled).toBe(false)
+    expect(plugin.hasAttribute('data-te-native-effort-hidden')).toBe(false)
+
+    // Mirror the native ModelSelect moveFocus query so a visually hidden row
+    // cannot become a dead keyboard stop.
+    const focusable = Array.from(menu.querySelectorAll<HTMLButtonElement>(
+      'button[role="menuitem"]:not([disabled]), button[role="menuitemradio"]:not([disabled]), button[role="switch"]:not([disabled])',
+    )).map(button => button.dataset.nativeRow ?? (button === plugin ? 'plugin' : button.dataset.modelMenuPane))
+    expect(focusable).toEqual(['model', 'agent-team', 'plugin'])
+
+    // State updates while open keep the native row hidden.
+    act(() => {
+      directory.set(state({ status: 'selecting', pending: { provider: 'deepseek-official', model: 'deepseek-v4-flash', reasoningEffort: 'max' } }))
+    })
+    expect(nativeEffort.disabled).toBe(true)
+    expect(nativeEffort.hasAttribute('data-te-native-effort-hidden')).toBe(true)
+
+    dispose(root, container)
+  })
+
+  it('restores the native effort row when the plugin entry unmounts', () => {
+    const directory = createSnapshotStore(state())
+    const props = { directory, t, openPane: vi.fn() }
+    const { container, root } = renderNativeMenu(props)
+    const nativeEffort = container.querySelector('[data-native-row="effort"]') as HTMLButtonElement
+    expect(nativeEffort.disabled).toBe(true)
+
+    act(() => { root.render(createElement(NativeModelMenu, { ...props, includePlugin: false })) })
+    expect(nativeEffort.disabled).toBe(false)
+    expect(nativeEffort.hasAttribute('data-te-native-effort-hidden')).toBe(false)
+    expect(nativeEffort.hasAttribute('aria-hidden')).toBe(false)
+    expect(nativeEffort.textContent).toBe('推理等级')
+
+    act(() => { root.render(createElement(NativeModelMenu, { ...props, includePlugin: true })) })
+    expect(nativeEffort.disabled).toBe(true)
+    expect(nativeEffort.hasAttribute('data-te-native-effort-hidden')).toBe(true)
+    dispose(root, container)
+  })
+
+  it('moves focus off the native effort row when the plugin entry takes over', () => {
+    const directory = createSnapshotStore(state())
+    const props = { directory, t, openPane: vi.fn() }
+    const { container, root } = renderNativeMenu({ ...props, includePlugin: false })
+    const nativeEffort = container.querySelector('[data-native-row="effort"]') as HTMLButtonElement
+    act(() => { nativeEffort.focus() })
+    expect(document.activeElement).toBe(nativeEffort)
+
+    act(() => { root.render(createElement(NativeModelMenu, { ...props, includePlugin: true })) })
+    const plugin = container.querySelector('[data-seat-menu-item]') as HTMLButtonElement
+    expect(document.activeElement).toBe(plugin)
+    expect(nativeEffort.disabled).toBe(true)
+    dispose(root, container)
+  })
+
   it('shows the current effort and opens the plugin slider pane', () => {
     const openPane = vi.fn()
     const directory = createSnapshotStore(state())
@@ -415,7 +514,7 @@ describe('effort slider pane', () => {
 
   it('keeps model-default state on the single range without adding another focus target', () => {
     const select = vi.fn().mockResolvedValue(true)
-    const directory = createSnapshotStore(state({
+    const modelDefaultState = state({
       groups: [{
         id: 'deepseek-official',
         name: 'DeepSeek',
@@ -425,26 +524,42 @@ describe('effort slider pane', () => {
           reasoning: { efforts: reasoning.efforts },
         }],
       }],
-    }))
+    })
+    const directory = createSnapshotStore(modelDefaultState)
     const { container, root } = renderSlider({ directory, select, t })
     const range = container.querySelector('[data-seat-input]') as HTMLInputElement
 
     expect(container.querySelector('[data-seat-reasoning]')?.textContent).toContain('跟随模型默认')
     expect(range.getAttribute('aria-valuetext')).toBe('跟随模型默认')
     expect(range.getAttribute('data-seat-unset')).toBe('true')
-    expect(container.querySelector('[data-seat-active]')).toBeNull()
+    expect(range.max).toBe('3')
+    expect(range.value).toBe('0')
+    const defaultTick = container.querySelector('[data-seat-default-position]')
+    expect(defaultTick?.textContent).toBe('默认')
+    expect(defaultTick?.getAttribute('data-seat-active')).toBe('true')
     // The native menu intercepts Tab inside a detail pane, so a second
-    // focusable control here would be unreachable from the keyboard. Resetting
-    // to the model default stays in the shipped reasoning-level row.
-    expect(container.querySelector('[data-seat-default]')).toBeNull()
+    // focusable control here would be unreachable from the keyboard. The
+    // model-default state is therefore the range's first position.
     expect(container.querySelectorAll('button')).toHaveLength(0)
 
-    act(() => { setRangeValue(range, '2') })
+    act(() => { setRangeValue(range, '3') })
     expect(select).toHaveBeenCalledWith({
       provider: 'deepseek-official',
       model: 'deepseek-v4-flash',
       reasoningEffort: 'max',
     })
+    act(() => {
+      directory.set({
+        ...modelDefaultState,
+        current: { provider: 'deepseek-official', model: 'deepseek-v4-flash', reasoningEffort: 'max' },
+      })
+    })
+    act(() => { setRangeValue(range, '0') })
+    expect(select).toHaveBeenLastCalledWith({
+      provider: 'deepseek-official',
+      model: 'deepseek-v4-flash',
+    })
+    expect(select.mock.calls[1]?.[0]).not.toHaveProperty('reasoningEffort')
     dispose(root, container)
   })
 
@@ -614,15 +729,15 @@ describe('session projection gaps', () => {
 
     for (let cycle = 0; cycle < 3; cycle++) {
       act(() => { projected.set({ lastUsed: null, next: null }); raw.set({ ...raw.getSnapshot(), current: fallback }) })
-      expect(range.max).toBe('6')
+      expect(range.max).toBe('7')
       expect(container.querySelector('[data-seat-active]')?.textContent).toBe('high')
       act(() => { projected.set({ lastUsed: null, next: current }); raw.set({ ...raw.getSnapshot(), current }) })
     }
     act(() => { projected.set({ lastUsed: null, next: null }); raw.set({ ...raw.getSnapshot(), current: fallback }) })
-    await act(async () => { setRangeValue(range, '6') })
+    await act(async () => { setRangeValue(range, '7') })
     expect(submitted).toEqual([{ provider: 'custom', model: 'session-model', reasoningEffort: 'max' }])
     act(() => { projected.set({ lastUsed: null, next: fallback }); raw.set({ ...raw.getSnapshot(), current: fallback }) })
-    expect(range.max).toBe('4')
+    expect(range.max).toBe('5')
     dispose(root, container)
     for (const cleanup of disposers) cleanup()
   })
