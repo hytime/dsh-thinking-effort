@@ -14,6 +14,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.6] - 2026-12-31
+
 ### 变更 / Changed
 
 - Composer 思考滑块启用时，用限定作用域的 DOM/CSS 标记隐藏并禁用原生「推理等级」行，只保留插件的同名滑块入口，原生菜单方向键也会跳过被隐藏的行；关闭组件或卸载插件时恢复原生行。对未声明固定默认档位的模型，滑块范围增加的「默认」位置可清除覆盖并恢复跟随模型默认。
