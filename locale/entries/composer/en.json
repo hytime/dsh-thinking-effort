@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Composer effort slider",
-    "description": "Replaces the official model selector beside the composer so effort and model can be dragged directly. Off: the official selector takes the slot back and this plugin's slider disappears."
+    "description": "Adds one extra Effort row, using the same localized name as the native row, and a detail pane inside DSH's native model menu. Model selection, Agent Team, and other plugins' menu options remain owned by DSH. Off: unregisters this plugin's extra row and pane, leaving only DSH's native Effort row."
   }
 }

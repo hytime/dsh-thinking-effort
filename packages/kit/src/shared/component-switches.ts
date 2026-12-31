@@ -58,7 +58,7 @@ export type ComponentKey = keyof typeof COMPONENT_ROWS
  * transitive — switching the root off disables everything — and a child may
  * name several parents, any one of which is enough.
  *
- * Deliberately NOT a dependency: `composer`. The seat renders the tiers the
+ * Deliberately NOT a dependency: `composer`. The slider renders the tiers the
  * OFFICIAL `modelDirectories` service resolves, not anything this plugin
  * writes, so it keeps working with the root off.
  */

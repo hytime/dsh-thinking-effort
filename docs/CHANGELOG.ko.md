@@ -10,6 +10,10 @@
 
 ## [Unreleased]
 
+### 수정 / Fixed
+
+- Composer 사고 강도 슬라이더를 DSH 기본 모델 메뉴의 `conversation.input.model.options` / `conversation.input.model.pane` 자식 슬롯 안으로 옮겼습니다. 더 이상 `conversation.input.activity`를 등록하지 않으며 `conversation.input.model`을 점유하거나 자식 슬롯을 다시 선언하지 않습니다. 기본 모델 선택기, Agent Team, 다른 플러그인의 메뉴 옵션은 계속 DSH가 렌더링하고, 이 플러그인의 추가 항목과 패널은 기본 행과 같은 '추론 강도' 이름을 사용합니다. 기존 Composer 컴포넌트 스위치로 제어하며, 끄면 기본 행만 남습니다.
+
 ## [0.4.4] - 2026-12-30
 
 ### 의존성 및 빌드 / Dependencies and build

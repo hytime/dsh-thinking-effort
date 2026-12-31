@@ -14,6 +14,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### 修复 / Fixed
+
+- Composer 思考滑块迁入原生模型菜单的 `conversation.input.model.options` / `conversation.input.model.pane` 子槽，不再注册 `conversation.input.activity`，也不接管或重声明 `conversation.input.model`。原生模型选择器、Agent Team 及其他插件的模型菜单选项继续由 DSH 渲染；插件的额外入口与面板沿用原生「推理等级」名称，并由现有 Composer 组件开关控制，关闭后只保留原生行。
+- The Composer effort slider now lives inside DSH's native model menu through the `conversation.input.model.options` and `conversation.input.model.pane` child slots. It no longer registers `conversation.input.activity` or takes over or re-declares `conversation.input.model`; the native selector, Agent Team, and other plugins' model-menu options stay owned by DSH. The plugin's extra row and pane use the native Effort label and are controlled by the existing Composer component switch, which leaves only the native row when off.
+
 ## [0.4.4] - 2026-12-30
 
 ### 依赖与构建 / Dependencies and build

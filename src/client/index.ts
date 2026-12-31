@@ -10,7 +10,7 @@
  * for a feature that is not running.
  *
  * Each client package exposes parts rather than one `apply` for exactly this
- * reason: the panel and the Composer seat are separate Loader rows, so turning
+ * reason: the panel and the Composer slider are separate Loader rows, so turning
  * one off must not take the other with it.
  *
  * Keeping the entry at this path is deliberate — the emitted
