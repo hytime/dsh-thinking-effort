@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "子 agent 默认档位",
-    "description": "在子 agent 创建时套用你设置的默认思考档位与模型路由；未设置时继承父会话。关闭后子 agent 一律继承父会话，设置页里的子 agent 卡片一并消失。"
+    "description": "在子 agent 创建时套用你设置的默认思考档位与模型路由，但 DSH 已显式选择（工具委派的 provider/model/reasoning_effort、原生默认模型或显式档位）时不覆盖；未设置时继承父会话。关闭后子 agent 保持 DSH 的选择，设置页里的子 agent 卡片一并消失。"
   }
 }

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Subagent defaults",
-    "description": "Applies your default thinking effort and model route when a subagent is created; with neither set it inherits the parent session. Off: subagents always inherit the parent and the Subagent card leaves the settings page."
+    "description": "Applies your default thinking effort and model route when a subagent is created and DSH has not already chosen an explicit selection (tool-subagent provider/model/reasoning_effort, native default model, or explicit effort). With neither set it inherits the parent session. Off: subagents keep DSH's selection and the Subagent card leaves the settings page."
   }
 }

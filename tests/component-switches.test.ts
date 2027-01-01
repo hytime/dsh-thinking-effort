@@ -103,9 +103,9 @@ describe('component dependency cascade', () => {
     for (const key of ['settings', 'opencode', 'compaction', 'subagent', 'migration'] as const) {
       expect(switches[key], `${key} depends on the root row`).toBe('off')
     }
-    // The Composer slider renders the OFFICIAL directory's tiers, so it keeps
-    // working with this plugin's host half switched off.
-    expect(switches.composer).toBe('on')
+    // DSH attaches the package's one browser bundle to the bare root row, so
+    // switching that row off also unloads the slider's client surface.
+    expect(switches.composer).toBe('off')
   })
 
   it('takes the configured features down when the panel row is off', () => {
@@ -116,6 +116,8 @@ describe('component dependency cascade', () => {
     }
     // The root row still fills default levels on the host plane.
     expect(switches.levels).toBe('on')
+    // The root row still carries the browser bundle, so the slider survives
+    // switching only the settings panel off.
     expect(switches.composer).toBe('on')
   })
 

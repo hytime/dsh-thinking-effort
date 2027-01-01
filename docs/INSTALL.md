@@ -31,13 +31,13 @@ ls "${DSH_HOME:-$HOME/.dsh}/profiles"
 
 Use the built package entries `lib/index.js` for Host and `lib/client.js` for Client. When developing from TypeScript or locale sources, run `pnpm run build` before starting DSH or packing the package.
 
-Current DSH does not expose a public semver metadata contract, so runtime capability detection is authoritative. An optional version is used only when explicit metadata or test input supplies it; unknown valid versions still use the detected capabilities. Both modern `remote.settings` and legacy `connection.api.settings` are supported.
+Current DSH does not expose a public semver metadata contract, so runtime capability detection is authoritative. An optional version is used only when explicit metadata or test input supplies it; unknown valid versions still use the detected capabilities. Supported hosts (`>=0.1.7-alpha.1`, verified through `0.4.1-alpha.1`) use the entry-config model through modern `remote.settings`; the legacy `connection.api.settings` fallback remains optional for older profiles.
 
 ### DSH Runtime, Gateway Protocol, and Settings model compatibility
 
 These are separate compatibility layers:
 
-- **DSH Runtime:** the Settings transport is `remote.settings` on modern DSH and `connection.api.settings` on legacy DSH. The plugin detects the available runtime capability and keeps the legacy fallback optional.
+- **DSH Runtime:** supported hosts use `remote.settings` with the entry-config Settings model. The client still detects and keeps the `connection.api.settings` fallback optional for older profiles, while the namespace Settings model is no longer a supported host.
 - **Gateway Protocol:** the plugin uses the official `llm-pi-ai.compat` fields when the DSH schema exposes them. The optional `dsh-llm-openai-completions` transport can take over eligible custom OpenAI-compatible thinking providers when installed and enabled.
 - **Settings model:** DSH derives each settings form from its Loader entry's own `Config` schema (`entry-config`) and keeps the document in the active profile's `cordis.patch.yml`. The plugin's section is addressed by the Loader entry id `thinking-effort`. This is the only settings model the plugin supports: `0.1.7-alpha.1` is the oldest host it installs on.
 
@@ -45,10 +45,10 @@ The version map applies these gateway capability rules:
 
 | DSH range | Gateway compat fields | Takeover transport |
 | --- | --- | --- |
-| `0.1.7-alpha.1` to `<0.4.2-0` | All 18 fields when exposed by the DSH schema | Optional |
+| `0.1.7-alpha.1` to `<0.4.2-0` | The 18 mapped fields when exposed by the DSH schema and route protocol; newer DSH versions add fields outside this subset | Optional |
 
 From `0.1.7-alpha.1` onward, field availability follows the runtime schema.
-DSH `0.1.0-rc.8` and later supported ranges follow the field availability shown above. The UI does not show fields that the runtime schema does not expose. If the optional transport is absent or disabled, no takeover is applied.
+DSH `0.1.7-alpha.1` and later supported ranges follow the field availability shown above. The UI does not show fields that the runtime schema does not expose. If the optional transport is absent or disabled, no takeover is applied.
 
 ## OpenCode session Header
 
@@ -202,10 +202,11 @@ Protocol support is an additional limit on top of the DSH version and runtime sc
 | --- | --- |
 | `openai-completions` | Every field except `supportsMaxOutputTokens` |
 | `openai-responses`, `azure-openai-responses`, `openai-codex-responses` | `supportsDeveloperRole`, `supportsStrictMode`, `supportsLongCacheRetention`, `supportsMaxOutputTokens` |
-| `anthropic-messages` | `supportsLongCacheRetention` |
+| `anthropic-messages` | `supportsStrictMode`, `supportsLongCacheRetention` |
 | `bedrock-converse-stream` | `supportsStrictMode` |
+| `google-generative-ai`, `google-vertex`, `mistral-conversations` | `supportsStrictMode` |
 
-For a known protocol, fields outside its list are hidden and are not written. If the route has no recognized `api`, the runtime schema and DSH validation remain authoritative.
+For a known protocol, fields outside its list are hidden and are not written. A recognized protocol with no mapped field, or an unrecognized non-empty `api`, hides all fields; only a missing `api` keeps the legacy full-field fallback, where the runtime schema and DSH validation remain authoritative.
 
 Catalog models and `models[]` entries both support compat editing: catalog models use `modelOverrides.<model>.compat`, while `models[]` entries use `models[].compat`.
 
@@ -253,7 +254,7 @@ dsh plugin --profile <profile> add @hytime/dsh-thinking-effort
 Install the current release explicitly:
 
 ```bash
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.6
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
 ```
 
 The official CLI updates the profile dependency, lockfile, and `dsh.profile.bundles` automatically. Do not add a manual YAML row.
@@ -269,7 +270,7 @@ dsh plugin --profile <profile> update @hytime/dsh-thinking-effort
 Upgrade to a specific version:
 
 ```bash
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.6
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
 ```
 
 Restart DSH for host changes and refresh the Web page for client changes.
@@ -287,7 +288,7 @@ If the old dependency still exists, use the official commands:
 
 ```bash
 dsh plugin --profile <profile> remove dsh-thinking-effort
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.6
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
 ```
 
 If the dependency was removed by another tool but the old bundle remains, inspect the composed profile:
@@ -301,7 +302,7 @@ If it still contains `name: dsh-thinking-effort`, find the old GitHub commit in 
 ```bash
 dsh plugin --profile <profile> add github:hytime/dsh-thinking-effort#<old-commit>
 dsh plugin --profile <profile> remove dsh-thinking-effort
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.6
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
 ```
 
 Do not add the old package name to a new bundle list.
@@ -316,7 +317,7 @@ grep -n "@hytime/dsh-thinking-effort" \
 node -p "require('${DSH_HOME:-$HOME/.dsh}/profiles/<profile>/node_modules/@hytime/dsh-thinking-effort/package.json').version"
 ```
 
-The version must be `0.4.6` for this release.
+The version must be `0.4.7` for this release.
 
 ## Japanese and Korean support status
 
@@ -345,14 +346,14 @@ name: dsh-thinking-effort
 
 Restart DSH, then refresh the Web page. Open **Settings → Model capabilities and effort**.
 
-1. The page language selector offers `中文`, `English`, `日本語`, and `한국어` on DSH `0.1.2-alpha.1` and later.
-2. The **Automatically fill default efforts** switch is on by default; turn it off to stop automatic fills on startup and settings changes without deleting existing values.
+1. The page language selector lists every locale exposed by the host snapshot; DSH 0.4.1 includes `es`, `fr`, `de`, `ru`, and `pt` alongside `中文`, `English`, `日本語`, and `한국어`. Older hosts without a locale list fall back to those four.
+2. The **Automatically fill default efforts** switch is on by default; turn it off to stop automatic fills on startup and settings changes without deleting existing values. On DSH 0.4.x the fill asks the running LLM registry first: catalog models that already resolve reasoning keep inheriting their catalog tiers, and entries whose lookup fails (for example a model removed by pi-ai 1.12) are skipped instead of producing a rejected batch.
 3. The **Subagent default effort** card shows the current default and provides **Apply**. The same editor also appears in **Plugins → @hytime/dsh-thinking-effort → Settings**.
 4. **Quick settings** offers the official DeepSeek and generic batch presets.
 5. The provider/model list supports search, expand/collapse, input-capability badges, context badges, and per-model settings controls.
 6. The bottom-right watermark shows the installed plugin version.
 
-Return to Composer and open the native model selector. When the plugin's **Composer effort slider** component row is on and the Web runtime provides `modelDirectories` with both native menu child slots, the plugin adds its own row labeled **Effort** and a plugin-owned pane, and hides/disables the native **Effort** row in that menu so only one reasoning control is visible and keyboard-reachable. The native selector remains the only model trigger; model selection, Agent Team, and other plugins' menu options stay in the shipped menu. Selecting the plugin's **Effort** row opens a pane listing only the host-resolved `reasoning.efforts` for the selected exact `provider/model`. A model without `defaultEffort` gets a leading **Default** range position; choosing it submits without an override and shows **Follow model default**, so the pane keeps a single keyboard-focusable control while still allowing a reset. The native menu owns lock state, dismissal, and focus return. Turn the plugin component row off to unregister the plugin's row and pane and restore the native **Effort** row; DSH has no public hook for this hiding, so the plugin uses a scoped DOM/CSS adaptation tied to the native menu layout.
+Return to Composer and open the native model selector. When both the plugin's **Composer effort slider** component row and the root component row are on, and the Web runtime provides `modelDirectories` with both native menu child slots, the plugin adds its own row labeled **Effort** and a plugin-owned pane, and hides/disables the native **Effort** row in that menu so only one reasoning control is visible and keyboard-reachable. DSH loads the package's single browser bundle from the root row, so switching the root row off withdraws the slider even if the Composer row still shows on. The native selector remains the only model trigger; model selection, Agent Team, and other plugins' menu options stay in the shipped menu. Selecting the plugin's **Effort** row opens a pane listing only the host-resolved `reasoning.efforts` for the selected exact `provider/model`. A model without `defaultEffort` gets a leading **Default** range position; choosing it submits without an override and shows **Follow model default**, so the pane keeps a single keyboard-focusable control while still allowing a reset. Like the native menu, the slider hides `Off` for `deepseek-account` and `deepseek-official` unless `Off` is the model default; an unknown current effort keeps a leading raw-value position so the knob, active tick, and label stay coherent. The native menu owns lock state, dismissal, and focus return. Turn the plugin component row off to unregister the plugin's row and pane and restore the native **Effort** row; DSH has no public hook for this hiding, so the plugin uses a scoped DOM/CSS adaptation tied to the native menu layout.
 
 The slider contribution is optional. It is not registered when `modelDirectories` is unavailable or the native menu lacks the options/pane child slots; older DSH releases without the pane slot show no plugin slider. The native model selector remains unchanged, and the Settings page continues to work through the detected modern or legacy Settings transport. The plugin does not modify the DSH Composer packages.
 

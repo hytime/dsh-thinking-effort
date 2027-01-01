@@ -113,6 +113,14 @@ describe('model-directory compatibility layer', () => {
     expect(modelDirectoryCompatibility(context).inject).toContain('sessions')
   })
 
+  it('recognizes the current remote.session namespace without the retired modelCatalog method', () => {
+    const context = contextWith({ remote: {}, 'remote.session': { state: vi.fn(), selectModel: vi.fn() } })
+    const compatibility = modelDirectoryCompatibility(context)
+    expect(compatibility.generation).toBe('session')
+    expect(compatibility.inject).toContain('remote.session')
+    expect(compatibility.inject).not.toContain('connection')
+  })
+
   it('selects the connection generation without declaring absent remote.session', () => {
     const context = contextWith({ remote: {}, connection: {} })
     const compatibility = modelDirectoryCompatibility(context)

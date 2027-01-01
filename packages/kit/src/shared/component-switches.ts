@@ -58,13 +58,14 @@ export type ComponentKey = keyof typeof COMPONENT_ROWS
  * transitive — switching the root off disables everything — and a child may
  * name several parents, any one of which is enough.
  *
- * Deliberately NOT a dependency: `composer`. The slider renders the tiers the
- * OFFICIAL `modelDirectories` service resolves, not anything this plugin
- * writes, so it keeps working with the root off.
+ * `composer` is also a child of the root row even though it reads no settings:
+ * DSH attaches a package's single browser bundle only to the Loader row named
+ * by the bare package specifier. Switching the root row off unloads that bundle
+ * and every client surface with it, so the cascade must not claim otherwise.
  */
 export const COMPONENT_DEPENDENCIES = {
   /** The root row publishes the settings section every other feature reads. */
-  levels: ['settings', 'opencode', 'compaction', 'subagent', 'migration'],
+  levels: ['settings', 'opencode', 'compaction', 'subagent', 'migration', 'composer'],
   /** The panel is the only surface that configures those features. */
   settings: ['opencode', 'compaction', 'subagent', 'migration'],
 } as const satisfies Partial<Record<ComponentKey, readonly ComponentKey[]>>

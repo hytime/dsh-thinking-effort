@@ -94,6 +94,15 @@ describe('gateway compat field registry', () => {
     }
   })
 
+  it('gates fields for the protocol families added to DSH after the original six', () => {
+    for (const api of ['google-generative-ai', 'google-vertex', 'mistral-conversations']) {
+      expect(fieldsForApi(api)).toEqual(['supportsStrictMode'])
+    }
+    expect(fieldsForApi('anthropic-messages')).toEqual(['supportsStrictMode', 'supportsLongCacheRetention'])
+    expect(fieldsForApi('not-a-protocol')).toEqual([])
+    expect(fieldsForApi(undefined)).toEqual(GATEWAY_COMPAT_FIELD_KEYS)
+  })
+
   it('exposes the two legacy fields and the new scalar ones in the declared groups', () => {
     for (const key of ['supportsDeveloperRole', 'maxTokensField', 'supportsStore', 'thinkingFormat', 'supportsThinkingTokenBudget'] as const) {
       expect(GATEWAY_COMPAT_FIELD_KEYS).toContain(key)

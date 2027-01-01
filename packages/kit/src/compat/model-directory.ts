@@ -1,4 +1,3 @@
-import { hasMethods } from './capabilities.js'
 import { isUnknownRecord } from '../shared/guards.js'
 import { createSelectionDirectory, type SelectionDirectoryFace, type SelectionProjectionFace } from './model-selection-directory.js'
 import type { ClientContext } from '../client-types.js'
@@ -104,13 +103,16 @@ export function asModelDirectories(value: unknown): ModelDirectoriesSeam | undef
 }
 
 /**
- * Detect the modern session Remote namespace by method shape. DSH rc.7/rc.8
- * use `connection.api.sessions` and do not provide `remote.session`.
+ * Detect the modern session Remote namespace by presence. Older DSH builds
+ * use `connection.api.sessions` and do not provide `remote.session`; current
+ * builds expose the namespace with methods that no longer include the retired
+ * `modelCatalog` probe this used to require.
  * @param context - Client context with inject-free service reads.
  * @returns Whether the session Remote generation is installed.
  */
 export function hasSessionRemote(context: ClientContext): boolean {
-  return hasMethods(context.get('remote.session'), ['modelCatalog'])
+  const remote = context.get('remote.session')
+  return isUnknownRecord(remote) && Object.values(remote).some(value => typeof value === 'function')
 }
 
 /**

@@ -1034,6 +1034,40 @@ describe('client registration', () => {
     expect(harness.registrations).toHaveLength(registrationsBefore)
   })
 
+  it('follows llm-pi-ai through configForms.whileServed when the host exposes the shared mirror', async () => {
+    let publish: ((served: ReadonlySet<string>) => () => void) | undefined
+    let release: (() => void) | undefined
+    const whileServed = vi.fn((_namespaces: readonly string[], register: (served: ReadonlySet<string>) => () => void) => {
+      publish = register
+      return () => { release?.(); release = undefined }
+    })
+    const harness = createHarness('modern')
+    harness.provideConfigForms({ get: () => undefined, whileServed })
+    apply(harness.context)
+    await flushSwitches()
+
+    expect(whileServed).toHaveBeenCalledWith(['llm-pi-ai'], expect.any(Function))
+    // No llm-pi-ai namespace yet: neither settings surface may be registered.
+    expect(harness.registrations.some(entry => entry.descriptor.name === 'settings.section')).toBe(false)
+    expect(harness.registrations.some(entry => entry.descriptor.name === 'plugins.bundle.settings')).toBe(false)
+    release = publish!(new Set(['thinking-effort', 'llm-pi-ai']))
+    expect(harness.registrations).toHaveLength(5)
+    expect(harness.registrations.map(entry => entry.descriptor.name)).toEqual(expect.arrayContaining([
+      'settings.section',
+      'plugins.bundle.settings',
+      'shell.overlay',
+      'conversation.input.model.options',
+      'conversation.input.model.pane',
+    ]))
+    release()
+    release = undefined
+    // The two settings surfaces are withdrawn; the independent overlay and
+    // Composer registrations stay live.
+    expect(harness.disposed.filter(entry => entry === 'slot')).toHaveLength(2)
+    expect(harness.registrations.filter(entry => entry.descriptor.name === 'settings.section')).toHaveLength(1)
+    harness.disposeAllEffects()
+  })
+
   it('keeps legacy fallback active and does not replace the first successful mount', async () => {
     const harness = createHarness('legacy')
     apply(harness.context)

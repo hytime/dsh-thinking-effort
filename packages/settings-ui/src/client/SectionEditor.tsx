@@ -593,7 +593,18 @@ export function SectionEditor({ settings, locale, t, palette = iosPalette(), tak
   const expandedCount = visible.filter((item) => state.expanded[keyOf(item)] && (query !== '' || state.expandedProviders[item.route])).length
   const snapshot = locale.getSnapshot?.() ?? {}
   const available = new Set(snapshot.locales?.map((entry) => entry.id).filter((id): id is string => typeof id === 'string') ?? ['zh', 'en', 'ja', 'ko'])
-  const languageOptions: Array<[string, string]> = [['zh', 'languageChinese'], ['en', 'languageEnglish'], ['ja', 'languageJapanese'], ['ko', 'languageKorean']]
+  const fixedLanguageLabels: Record<string, string> = {
+    zh: 'languageChinese', en: 'languageEnglish', ja: 'languageJapanese', ko: 'languageKorean',
+  }
+  const languageOptions: Array<[string, string]> = snapshot.locales !== undefined && snapshot.locales.length > 0
+    ? snapshot.locales.flatMap((entry) => {
+        if (typeof entry.id !== 'string' || entry.id.length === 0) return []
+        const fixed = fixedLanguageLabels[entry.id]
+        return [[entry.id, entry.label ?? (fixed === undefined ? entry.id : t(fixed))] as [string, string]]
+      })
+    : [['zh', 'languageChinese'], ['en', 'languageEnglish'], ['ja', 'languageJapanese'], ['ko', 'languageKorean']]
+        .filter(([id]) => available.has(id!))
+        .map(([id, key]) => [id!, t(key!)] as [string, string])
 
     // The plugin's own section is the only place a compaction override or a
   // subagent route can live, so both blocks disappear while it is unread.
@@ -654,7 +665,7 @@ export function SectionEditor({ settings, locale, t, palette = iosPalette(), tak
 
   return <div className={css.settingsRoot} style={{ color: palette.text, fontFamily: '-apple-system, BlinkMacSystemFont, SF Pro Text, Segoe UI, sans-serif' }}>
     {state.notice ? <div style={{ position: 'sticky', top: '8px', zIndex: 20, height: 0, pointerEvents: 'none' }}><div role="status" aria-live="polite" style={{ position: 'absolute', right: '8px', top: 0, pointerEvents: 'auto', display: 'inline-flex', alignItems: 'center', gap: '5px', maxWidth: 'calc(100% - 16px)', padding: '6px 10px', border: `1px solid ${palette.accentBorder}`, borderRadius: '8px', color: palette.accent, backgroundColor: palette.accentSoft, boxShadow: palette.shadow, fontSize: '12px', lineHeight: '16px', fontWeight: 650 }}><Icon name="check" size={13} />{state.notice}</div></div> : null}
-    <label className={css.controlRowEnd} style={{ fontSize: '12px', marginBottom: '4px' }}>{t('languageLabel')}<select value={snapshot.active} onChange={(event) => locale.setLocale?.(event.currentTarget.value)} style={{ height: '26px', padding: '0 7px', border: `1px solid ${palette.border}`, borderRadius: '7px', backgroundColor: palette.field, color: palette.text, fontSize: '12px' }}>{languageOptions.map(([id, key]) => available.has(id) ? <option key={id} value={id}>{t(key)}</option> : null)}</select></label>
+    <label className={css.controlRowEnd} style={{ fontSize: '12px', marginBottom: '4px' }}>{t('languageLabel')}<select value={snapshot.active} onChange={(event) => locale.setLocale?.(event.currentTarget.value)} style={{ height: '26px', padding: '0 7px', border: `1px solid ${palette.border}`, borderRadius: '7px', backgroundColor: palette.field, color: palette.text, fontSize: '12px' }}>{languageOptions.map(([id, label]) => available.has(id) ? <option key={id} value={id}>{label}</option> : null)}</select></label>
     <h3 style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: '8px', rowGap: '4px', fontSize: '18px', lineHeight: '24px', fontWeight: 700, letterSpacing: 0, margin: '0 0 7px' }}><Icon name="sliders" size={19} /><span>{t('pageTitle')}</span></h3>
     {state.error ? <div role="alert" aria-live="assertive" style={{ fontSize: '12px', lineHeight: '18px', color: palette.danger, backgroundColor: palette.dangerBg, border: `1px solid ${palette.dangerBorder}`, borderRadius: '8px', padding: '6px 8px', margin: '0 0 8px' }}>{state.error}</div> : null}
     <div data-scope="auto-fill-defaults" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', padding: '8px', marginBottom: '8px', border: `1px solid ${palette.border}`, borderRadius: '8px', backgroundColor: palette.group, boxShadow: palette.shadow }}>

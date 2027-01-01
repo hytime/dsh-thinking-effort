@@ -204,6 +204,10 @@ describe('build artifacts', () => {
         // Older DSH transports expose no `remote.session` (the slider's modern
         // session remote shape); a profile without it registers the base list.
         if (name === 'remote.session') return undefined
+        // DSH 0.4.x optionally provides the shared settings mirror, which
+        // exposes whileServed; a host that predates it must simply be treated
+        // as unserved instead of making this early mount probe fail.
+        if (name === 'configForms') return undefined
         // The client entry reads the component switches through this namespace
         // before mounting anything, so the fixture hosts must answer it: a host
         // that never answers leaves the mount waiting for its timeout, and no
