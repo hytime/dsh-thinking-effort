@@ -14,6 +14,13 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.8] - 2027-01-01
+
+### 兼容性与修复 / Compatibility and fixes
+
+- 模型编辑器的 OpenCode 会话 Header 开关现在仅在运行中的 DSH/pi-ai 尚未原生支持时显示：DSH `0.2.0-rc.2` 起 pi-ai 原生发送 `x-opencode-session`，设置页会隐藏该开关；旧版或缺少 `__DSH_BOOT__.release` 版本的宿主保持显示，避免丢失该能力。
+- The model editor's OpenCode session Header switch is now shown only when the running DSH/pi-ai does not already supply it natively: from DSH `0.2.0-rc.2` onward pi-ai sends `x-opencode-session` itself, so Settings hides the switch; older hosts and hosts without `__DSH_BOOT__.release` metadata keep it so the capability is not lost.
+
 ## [0.4.7] - 2027-01-01
 
 ### 兼容性与修复 / Compatibility and fixes

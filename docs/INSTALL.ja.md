@@ -52,7 +52,7 @@ DSH `0.1.7-alpha.1` 以降の対応範囲では、フィールドの有無は実
 
 ## OpenCode セッション Header
 
-OpenCode セッション Header はモデル編集内のモデル単位の設定であり、provider 全体の設定ではありません。既定では無効です。対象の正確な `provider/model` を展開し、サービスが `x-opencode-session` を必要とする場合だけ **OpenCode セッション Header** を有効にしてください。トグルすると即保存され、別途保存ボタンはありません。
+OpenCode セッション Header はモデル編集内のモデル単位の設定であり、provider 全体の設定ではありません。既定では無効で、実行中の DSH/pi-ai が `x-opencode-session` をまだネイティブ提供していない場合（DSH `0.2.0-rc.2` より前）だけ表示されます。新しい DSH ではこのスイッチを非表示にします。対象の正確な `provider/model` を展開し、サービスが `x-opencode-session` を必要とする場合だけ **OpenCode セッション Header** を有効にしてください。トグルすると即保存され、別途保存ボタンはありません。
 
 ### 既定で送られる値
 
@@ -252,7 +252,7 @@ dsh plugin --profile <profile> add @hytime/dsh-thinking-effort
 今回のリリースを明示してインストールします。
 
 ```bash
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.8
 ```
 
 公式 CLI は profile の依存関係、lockfile、`dsh.profile.bundles` を自動的に更新します。YAML の行を手動で追加しないでください。
@@ -268,7 +268,7 @@ dsh plugin --profile <profile> update @hytime/dsh-thinking-effort
 特定バージョンへ更新する場合：
 
 ```bash
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.8
 ```
 
 Host の変更には DSH を再起動し、Client の変更には Web ページを更新してください。
@@ -286,7 +286,7 @@ github:hytime/dsh-thinking-effort
 
 ```bash
 dsh plugin --profile <profile> remove dsh-thinking-effort
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.8
 ```
 
 依存関係は別のツールで削除済みですが、古い bundle が残っている場合は次で composition を確認します。
@@ -300,7 +300,7 @@ dsh --profile <profile> --dump-default-config
 ```bash
 dsh plugin --profile <profile> add github:hytime/dsh-thinking-effort#<old-commit>
 dsh plugin --profile <profile> remove dsh-thinking-effort
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.8
 ```
 
 新しい bundle リストに旧パッケージ名を追加しないでください。
@@ -315,7 +315,7 @@ grep -n "@hytime/dsh-thinking-effort" \
 node -p "require('${DSH_HOME:-$HOME/.dsh}/profiles/<profile>/node_modules/@hytime/dsh-thinking-effort/package.json').version"
 ```
 
-このリリースではバージョンが `0.4.7` である必要があります。
+このリリースではバージョンが `0.4.8` である必要があります。
 
 ## 日本語と韓国語の対応状況
 

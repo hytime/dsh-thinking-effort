@@ -13,7 +13,7 @@ A [DSH (DeepSeek Harness)](https://github.com/deepseek-ai/deepseek-harness) plug
 - **Default levels** — fills `off`, `high`, `max` into models your own profile declares without `reasoningEfforts`; catalog-inherited models are left alone, and lookup failures are skipped.
 - **Per-model editor** — edit levels, gateway wire values, context length and input capabilities in Settings.
 - **Gateway compatibility** — 18 scalar `compat` fields per provider or model, with protocol-aware availability and `Auto` inheritance.
-- **OpenCode headers** — optional per-model `x-opencode-session` generation and `user-agent` override.
+- **OpenCode headers** — older DSH hosts without native pi-ai support can generate `x-opencode-session` per model and override `user-agent`; newer DSH supplies the session Header natively and hides its switch.
 - **Context compaction** — per-model trigger and retention percentages; preserves unread tool results and follows model switches.
 - **Subagent defaults** — apply a default effort and route only when DSH has not already chosen an explicit delegation or native default model.
 - **Composer slider** — replaces the native model-menu Effort row when the root and Composer rows are enabled and the host provides the native options/pane slots. Model selection and other plugins' menu items stay owned by DSH.
@@ -29,7 +29,7 @@ Use the official DSH CLI; a plain `pnpm install` does not register a profile bun
 dsh plugin --profile <profile> add @hytime/dsh-thinking-effort
 
 # Install a specific version
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.8
 
 # Upgrade
 dsh plugin --profile <profile> update @hytime/dsh-thinking-effort
@@ -45,7 +45,7 @@ See the [installation guide](./docs/INSTALL.md) for profile discovery, migration
 
 1. Open DSH **Settings → Model capabilities and effort**. The same editor also appears under **Plugins → @hytime/dsh-thinking-effort → Settings**.
 2. Edit a provider or model: add or change reasoning levels, map a DSH level to the gateway value (for example `high` → `ultra`), or adjust context length and input capabilities.
-3. Optionally enable **OpenCode session Header** for the exact model that needs `x-opencode-session`.
+3. On older DSH hosts without native pi-ai OpenCode support, optionally enable **OpenCode session Header** for the exact model that needs `x-opencode-session`; newer DSH hides this switch because it handles the Header itself.
 4. Use **Quick settings** for a preset, or **Backup and profiles** to export/import configuration.
 5. Return to Composer, choose the model and use its reasoning control.
 
