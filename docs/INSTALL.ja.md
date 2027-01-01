@@ -31,13 +31,13 @@ ls "${DSH_HOME:-$HOME/.dsh}/profiles"
 
 公開パッケージの Host 入口は `lib/index.js`、Client 入口は `lib/client.js` です。TypeScript または locale のソースから開発する場合は、DSH の起動やパッケージ作成の前に `pnpm run build` を実行してください。
 
-現在の DSH には公開された semver metadata 契約がないため、実行時の capability detection を権威あるソースとします。任意のバージョンは明示的な metadata またはテスト入力がある場合だけ使用し、未知の有効なバージョンでも検出した能力に従って動作します。新しい `remote.settings` と旧来の `connection.api.settings` の両方に対応します。
+現在の DSH には公開された semver metadata 契約がないため、実行時の capability detection を権威あるソースとします。任意のバージョンは明示的な metadata またはテスト入力がある場合だけ使用し、未知の有効なバージョンでも検出した能力に従って動作します。対応 Host（`>=0.1.7-alpha.1`、`0.4.1-alpha.1` まで検証）は新しい `remote.settings` 経由の entry-config モデルを使います。旧 `connection.api.settings` フォールバックは古い profile 向けに任意で残ります。
 
 ### DSH Runtime と Gateway Protocol と Settings モデルの互換境界
 
 これらは別々の互換レイヤーです。
 
-- **DSH Runtime：** Settings の transport は新しい DSH では `remote.settings`、古い DSH では `connection.api.settings` です。プラグインは実行時 capability を検出し、古い経路へのフォールバックをオプションとして扱います。
+- **DSH Runtime：** 対応 Host は `remote.settings` で entry-config Settings モデルを使います。クライアントは古い profile 向けに `connection.api.settings` フォールバックを任意で検出しますが、namespace Settings モデルはサポート対象の Host ではありません。
 - **Gateway Protocol：** DSH の schema が提供する場合、公式の `llm-pi-ai.compat` フィールドを使用します。オプションの `dsh-llm-openai-completions` transport をインストールして有効にすると、条件を満たすカスタム OpenAI 互換の思考プロバイダーを takeover できます。
 - **Settings model：** DSH は各 Loader エントリ自身の `Config` schema から設定フォームを導出し（`entry-config`）、設定ドキュメントを現在の profile の `cordis.patch.yml` に保存します。本プラグインのセクションは Loader エントリ ID `thinking-effort` で指定します。これがプラグインがサポートする唯一の設定モデルです：`0.1.7-alpha.1` がインストール可能な最も古いホストです。
 
@@ -45,9 +45,9 @@ version-map はゲートウェイ capability を次のように判定します�
 
 | DSH 範囲 | Gateway compat フィールド | Takeover transport |
 | --- | --- | --- |
-| `0.1.7-alpha.1` から `<0.4.2-0` | schema が公開する場合は 18 フィールドすべてに対応 | 任意 |
+| `0.1.7-alpha.1` から `<0.4.2-0` | schema と route プロトコルが公開する場合にこの 18 個のマップ済みフィールドに対応。新しい DSH にはこの部分集合外のフィールドもある | 任意 |
 
-DSH `0.1.0-rc.8` 以降の対応範囲では、フィールドの有無は実行時 schema の公開内容に従います。
+DSH `0.1.7-alpha.1` 以降の対応範囲では、フィールドの有無は実行時 schema の公開内容に従います。
 実行時 schema が公開しないフィールドは UI に表示されません。オプションの transport が未インストールまたは無効の場合、takeover は適用されません。
 
 ## OpenCode セッション Header
@@ -200,10 +200,11 @@ Settings の provider グローバル領域では、その provider 配下のす
 | --- | --- |
 | `openai-completions` | `supportsMaxOutputTokens` 以外のすべてのフィールド |
 | `openai-responses`、`azure-openai-responses`、`openai-codex-responses` | `supportsDeveloperRole`、`supportsStrictMode`、`supportsLongCacheRetention`、`supportsMaxOutputTokens` |
-| `anthropic-messages` | `supportsLongCacheRetention` |
+| `anthropic-messages` | `supportsStrictMode`、`supportsLongCacheRetention` |
 | `bedrock-converse-stream` | `supportsStrictMode` |
+| `google-generative-ai`、`google-vertex`、`mistral-conversations` | `supportsStrictMode` |
 
-認識されたプロトコルでは、一覧にないフィールドは UI に表示されず、書き込まれません。`api` がない、または認識できない場合は、実行時 schema と DSH の検証を最終的な基準にします。
+認識されたプロトコルでは、一覧にないフィールドは UI に表示されず、書き込まれません。認識されたプロトコルに一致するフィールドがない場合、または空でない未知の `api` の場合はすべてのフィールドを非表示にします。`api` が欠落している場合だけ従来の全フィールドフォールバックを使い、実行時 schema と DSH の検証を最終的な基準にします。
 
 カタログモデルと `models[]` エントリの両方で compat を編集できます。前者は `modelOverrides.<model>.compat`、後者は `models[].compat` を使用します。
 
@@ -251,7 +252,7 @@ dsh plugin --profile <profile> add @hytime/dsh-thinking-effort
 今回のリリースを明示してインストールします。
 
 ```bash
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.6
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
 ```
 
 公式 CLI は profile の依存関係、lockfile、`dsh.profile.bundles` を自動的に更新します。YAML の行を手動で追加しないでください。
@@ -267,7 +268,7 @@ dsh plugin --profile <profile> update @hytime/dsh-thinking-effort
 特定バージョンへ更新する場合：
 
 ```bash
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.6
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
 ```
 
 Host の変更には DSH を再起動し、Client の変更には Web ページを更新してください。
@@ -285,7 +286,7 @@ github:hytime/dsh-thinking-effort
 
 ```bash
 dsh plugin --profile <profile> remove dsh-thinking-effort
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.6
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
 ```
 
 依存関係は別のツールで削除済みですが、古い bundle が残っている場合は次で composition を確認します。
@@ -299,7 +300,7 @@ dsh --profile <profile> --dump-default-config
 ```bash
 dsh plugin --profile <profile> add github:hytime/dsh-thinking-effort#<old-commit>
 dsh plugin --profile <profile> remove dsh-thinking-effort
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.6
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
 ```
 
 新しい bundle リストに旧パッケージ名を追加しないでください。
@@ -314,7 +315,7 @@ grep -n "@hytime/dsh-thinking-effort" \
 node -p "require('${DSH_HOME:-$HOME/.dsh}/profiles/<profile>/node_modules/@hytime/dsh-thinking-effort/package.json').version"
 ```
 
-このリリースではバージョンが `0.4.6` である必要があります。
+このリリースではバージョンが `0.4.7` である必要があります。
 
 ## 日本語と韓国語の対応状況
 
@@ -344,8 +345,8 @@ name: dsh-thinking-effort
 
 DSH を再起動し、Web ページを更新してから **Settings → Model capabilities and effort** を開きます。
 
-1. DSH `0.1.2-alpha.1` 以降では、言語セレクターに `中文`、`English`、`日本語`、`한국어` が表示されます。組み込み locale ID だけを受け付ける古い DSH では `中文` と `English` のみ使用できます。
-2. **既定の推論強度を自動補完** スイッチは既定で有効です。無効にすると起動時および設定変更時の自動補完を停止し、既存の値は削除されません。
+1. 言語セレクターはホストの locale snapshot が公開するすべての言語を表示します。DSH 0.4.1 では `中文`、`English`、`日本語`、`한국어` に加えて `es`、`fr`、`de`、`ru`、`pt` が含まれます。locale 一覧がない古い Host ではこの 4 言語にフォールバックします。
+2. **既定の推論強度を自動補完** スイッチは既定で有効です。DSH 0.4.x では補完前に実行中の LLM レジストリへ問い合わせ、カタログから既に推論情報が解決できるモデルはカタログ継承を保ち、ルックアップに失敗した項目（pi-ai 1.12 で削除されたモデルなど）はバッチ全体の拒否を避けるためスキップします。無効にすると起動時および設定変更時の自動補完を停止し、既存の値は削除されません。
 3. **Subagent default effort** カードに現在の既定値と **Apply** が表示されます。
 4. **Quick settings** から公式 DeepSeek 形式または汎用プリセットを一括適用できます。
 5. プロバイダー/モデル一覧では検索、展開/折りたたみ、入力能力、コンテキスト長、モデル設定ボタンを確認できます。

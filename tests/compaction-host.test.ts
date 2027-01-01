@@ -17,7 +17,14 @@ interface FakeSession {
   readonly seqs: readonly number[]
 }
 
-type EventSpec = { readonly type: string; readonly toolCalls?: number }
+type EventSpec = {
+  readonly type: string
+  readonly toolCalls?: number
+  /** An assistant step that stopped at its output cap before any content. */
+  readonly empty?: boolean
+  /** A user message holding a compaction checkpoint. */
+  readonly checkpoint?: boolean
+}
 
 /**
  * Build a session whose surface nodes are `seqs`, each resolving through
@@ -31,10 +38,19 @@ function fakeSession(seqs: readonly number[], events: readonly EventSpec[], rout
   seqs.forEach((seq, index) => {
     const spec = events[index] ?? { type: 'user/message' }
     if (spec.type === 'assistant/message') {
+      const content: Record<string, unknown>[] = Array.from(
+        { length: spec.toolCalls ?? 0 },
+        () => ({ type: 'tool-call' }),
+      )
+      if (content.length === 0 && spec.empty !== true) content.push({ type: 'text', text: 'reply' })
       bySeq.set(seq, {
         type: spec.type,
-        data: { message: { content: Array.from({ length: spec.toolCalls ?? 0 }, () => ({ type: 'tool-call' })) } },
+        data: { message: { content } },
       })
+      return
+    }
+    if (spec.type === 'user/message' && spec.checkpoint === true) {
+      bySeq.set(seq, { type: spec.type, data: { source: { kind: 'compact-checkpoint' } } })
       return
     }
     bySeq.set(seq, { type: spec.type })
@@ -42,6 +58,14 @@ function fakeSession(seqs: readonly number[], events: readonly EventSpec[], rout
   const session: Record<string, unknown> = {
     surface: { nodes: [...seqs] },
     eventAt: (seq: unknown) => bySeq.get(seq as number),
+    // Mirrors the real session's derived history: an empty assistant message
+    // (the output-cap stop) is omitted and reads nothing.
+    deriveEventMessage: (event: unknown) => {
+      const record = event as { type?: unknown; data?: { message?: { content?: unknown[] } } } | undefined
+      if (record?.type !== 'assistant/message') return null
+      const content = record.data?.message?.content
+      return Array.isArray(content) && content.length > 0 ? record.data?.message ?? null : null
+    },
   }
   if (route !== undefined) {
     session.requestHeader = () => ({ config: { provider: route.provider, model: route.model } })
@@ -52,7 +76,7 @@ function fakeSession(seqs: readonly number[], events: readonly EventSpec[], rout
 /** A token-meter stand-in returning one price per surface node. */
 function fakeMeter(seqs: readonly number[], tokens: readonly number[], totalTokens?: number) {
   return {
-    measure: vi.fn(() => ({
+    measure: vi.fn((_session: unknown, _requestHeader?: unknown) => ({
       totalTokens: totalTokens ?? tokens.reduce((sum, value) => sum + value, 0),
       nodes: seqs.map((seq, index) => ({ seq, tokens: tokens[index] ?? 0 })),
     })),
@@ -68,9 +92,15 @@ function fakeCompaction() {
   return { compactRegion }
 }
 
-/** An LLM seam stand-in declaring one context window for every route. */
-function fakeLlm(contextWindow: number) {
-  return { resolveModelInfo: vi.fn(async () => ({ context: { contextWindow } })) }
+/** An LLM seam stand-in declaring one context window for every route, or one per `provider/model`. */
+function fakeLlm(contextWindow: number | Readonly<Record<string, number>>) {
+  return {
+    resolveModelInfo: vi.fn(async (provider: string, model: string) => {
+      if (typeof contextWindow === 'number') return { context: { contextWindow } }
+      const window = contextWindow[`${provider}/${model}`]
+      return window === undefined ? {} : { context: { contextWindow: window } }
+    }),
+  }
 }
 
 interface FakeHostOptions {
@@ -126,8 +156,12 @@ function fakeHost(options: FakeHostOptions = {}): Harness {
 }
 
 /** The payload shape the agent loop dispatches to `agent/pre-step`. */
-function preStepPayload(agent: Record<string, unknown>, signal = new AbortController().signal): Record<string, unknown> {
-  return { agent, signal }
+function preStepPayload(
+  agent: Record<string, unknown>,
+  signal = new AbortController().signal,
+  modelSelection?: { readonly provider: string; readonly model: string; readonly reasoningEffort?: string },
+): Record<string, unknown> {
+  return { agent, signal, ...modelSelection === undefined ? {} : { modelSelection } }
 }
 
 /** The four surface events of one ordinary tool round trip plus a system head. */
@@ -233,6 +267,144 @@ describe('installCompactionPolicy', () => {
     expect(compaction.compactRegion).toHaveBeenCalledWith(2, 4, expect.anything(), expect.anything())
   })
 
+  it('keeps an unread assistant tool-call and its tool result behind the range even when they exceed the retain budget', async () => {
+    // The last round trip has no assistant reply after its tool result: its
+    // 1000 tokens are far above the 96-token retain budget and must stay verbatim.
+    const events: readonly EventSpec[] = [
+      { type: 'system/message' },
+      { type: 'user/message' },
+      { type: 'assistant/message', toolCalls: 1 },
+      { type: 'tool/result' },
+      { type: 'assistant/message', toolCalls: 1 },
+      { type: 'tool/result' },
+    ]
+    const { session, seqs } = fakeSession([1, 2, 3, 4, 5, 6], events, { provider: 'p', model: 'm' })
+    const compaction = fakeCompaction()
+    const host = fakeHost({
+      compaction: { thresholdRatio: 0.6, retainRatio: 0.16 },
+      services: {
+        agentPresets: { serviceFor: () => compaction },
+        tokenMeter: fakeMeter(seqs, [100, 100, 100, 100, 500, 500]),
+        llm: fakeLlm(600),
+      },
+    })
+
+    await host.preStep(preStepPayload({ session, options: {} }))
+
+    // The answered history ends at the first round trip's result; assistant 5
+    // and its unread tool result 6 stay.
+    expect(compaction.compactRegion).toHaveBeenCalledWith(2, 4, expect.anything(), expect.anything())
+  })
+
+  it('keeps unread tool results behind the range when trailing input follows them', async () => {
+    // The 20-token tail input alone satisfies the 16-token retain budget. Even so
+    // the unread assistant call and its result stay behind the checkpoint.
+    const events: readonly EventSpec[] = [
+      { type: 'system/message' },
+      { type: 'user/message' },
+      { type: 'assistant/message', toolCalls: 1 },
+      { type: 'tool/result' },
+      { type: 'assistant/message', toolCalls: 1 },
+      { type: 'tool/result' },
+      { type: 'user/message' },
+    ]
+    const { session, seqs } = fakeSession([1, 2, 3, 4, 5, 6, 7], events, { provider: 'p', model: 'm' })
+    const compaction = fakeCompaction()
+    const host = fakeHost({
+      // Window 100 at 16% retains 16 tokens; at 60% the threshold is 60.
+      compaction: { thresholdRatio: 0.6, retainRatio: 0.16 },
+      services: {
+        agentPresets: { serviceFor: () => compaction },
+        tokenMeter: fakeMeter(seqs, [10, 10, 10, 10, 500, 500, 20]),
+        llm: fakeLlm(100),
+      },
+    })
+
+    await host.preStep(preStepPayload({ session, options: {} }))
+
+    // The trailing input stays with the unread round trip it follows.
+    expect(compaction.compactRegion).toHaveBeenCalledWith(2, 4, expect.anything(), expect.anything())
+  })
+
+  it('does not compact a compaction checkpoint directly before the unread step', async () => {
+    const events: readonly EventSpec[] = [
+      { type: 'system/message' },
+      { type: 'user/message' },
+      { type: 'assistant/message' },
+      { type: 'user/message', checkpoint: true },
+      { type: 'assistant/message', toolCalls: 1 },
+      { type: 'tool/result' },
+    ]
+    const { session, seqs } = fakeSession([1, 2, 3, 4, 5, 6], events, { provider: 'p', model: 'm' })
+    const compaction = fakeCompaction()
+    const host = fakeHost({
+      compaction: { thresholdRatio: 0.6, retainRatio: 0.16 },
+      services: {
+        agentPresets: { serviceFor: () => compaction },
+        tokenMeter: fakeMeter(seqs, [100, 100, 100, 100, 100, 100]),
+        llm: fakeLlm(600),
+      },
+    })
+
+    await host.preStep(preStepPayload({ session, options: {} }))
+
+    // The checkpoint (seq 4) holds nothing a new summary could add to, so the
+    // range stops at the answered assistant reply before it.
+    expect(compaction.compactRegion).toHaveBeenCalledWith(2, 3, expect.anything(), expect.anything())
+  })
+
+  it('does not treat an output-capped empty assistant message as reading unread tool results', async () => {
+    const events: readonly EventSpec[] = [
+      { type: 'system/message' },
+      { type: 'user/message' },
+      { type: 'assistant/message', toolCalls: 1 },
+      { type: 'tool/result' },
+      { type: 'assistant/message', empty: true },
+    ]
+    const { session, seqs } = fakeSession([1, 2, 3, 4, 5], events, { provider: 'p', model: 'm' })
+    const compaction = fakeCompaction()
+    const host = fakeHost({
+      compaction: { thresholdRatio: 0.6, retainRatio: 0.16 },
+      services: {
+        agentPresets: { serviceFor: () => compaction },
+        tokenMeter: fakeMeter(seqs, [100, 100, 100, 100, 100]),
+        llm: fakeLlm(600),
+      },
+    })
+
+    await host.preStep(preStepPayload({ session, options: {} }))
+
+    // Only the prompt before the unread step is compacted; the tool call, its
+    // unread result and the omitted empty reply stay.
+    expect(compaction.compactRegion).toHaveBeenCalledWith(2, 2, expect.anything(), expect.anything())
+  })
+
+  it('still compacts normal answered history', async () => {
+    const events: readonly EventSpec[] = [
+      { type: 'system/message' },
+      { type: 'user/message' },
+      { type: 'assistant/message' },
+      { type: 'user/message' },
+      { type: 'assistant/message' },
+    ]
+    const { session, seqs } = fakeSession([1, 2, 3, 4, 5], events, { provider: 'p', model: 'm' })
+    const compaction = fakeCompaction()
+    const host = fakeHost({
+      compaction: { thresholdRatio: 0.6, retainRatio: 0.16 },
+      services: {
+        agentPresets: { serviceFor: () => compaction },
+        tokenMeter: fakeMeter(seqs, [100, 100, 100, 100, 100]),
+        llm: fakeLlm(600),
+      },
+    })
+
+    await host.preStep(preStepPayload({ session, options: {} }))
+
+    // The newest step (its user message and the reply that answered it) stays
+    // whole, so the range ends at the assistant reply before that user message.
+    expect(compaction.compactRegion).toHaveBeenCalledWith(2, 3, expect.anything(), expect.anything())
+  })
+
   it('degrades silently when no compaction backend is reachable', async () => {
     const { session, seqs } = fakeSession([1, 2, 3, 4, 5], TOOL_ROUND_TRIP, { provider: 'p', model: 'm' })
     const meter = fakeMeter(seqs, [100, 100, 100, 100, 100])
@@ -262,18 +434,101 @@ describe('installCompactionPolicy', () => {
     expect(compaction.compactRegion).toHaveBeenCalledTimes(1)
   })
 
-  it('falls back to the agent options route when the session logged no request', async () => {
+  it('does not compact on a first step with no routed request header', async () => {
+    // The official step-pressure path requires a routed request header; before
+    // the first request it compacts nothing. `agent.options` and the step's
+    // modelSelection name the route to request, not a route the session has
+    // already routed, so neither may stand in for a header.
     const { session, seqs } = fakeSession([1, 2, 3, 4, 5], TOOL_ROUND_TRIP)
     const llm = fakeLlm(600)
+    const meter = fakeMeter(seqs, [100, 100, 100, 100, 100])
     const compaction = fakeCompaction()
     const host = fakeHost({
       compaction: { enabled: true, thresholdRatio: 0.6, retainRatio: 0.16 },
-      services: { agentPresets: { serviceFor: () => compaction }, tokenMeter: fakeMeter(seqs, [100, 100, 100, 100, 100]), llm },
+      services: { agentPresets: { serviceFor: () => compaction }, tokenMeter: meter, llm },
     })
 
-    await host.preStep(preStepPayload({ session, options: { provider: 'fallback', model: 'fallback-model' } }))
+    const observed = await host.preStep(preStepPayload(
+      { session, options: { provider: 'fallback', model: 'fallback-model' } },
+      undefined,
+      { provider: 'fallback', model: 'fallback-model' },
+    ))
 
-    expect(llm.resolveModelInfo).toHaveBeenCalledWith('fallback', 'fallback-model', expect.anything())
+    expect(observed.nextCalls).toBe(1)
+    expect(llm.resolveModelInfo).not.toHaveBeenCalled()
+    expect(meter.measure).not.toHaveBeenCalled()
+    expect(compaction.compactRegion).not.toHaveBeenCalled()
+  })
+
+  it('does not compact when the routed header lacks a complete route', async () => {
+    const { session, seqs } = fakeSession([1, 2, 3, 4, 5], TOOL_ROUND_TRIP)
+    session.requestHeader = () => ({ config: { provider: 'p', model: '' } })
+    const llm = fakeLlm(600)
+    const meter = fakeMeter(seqs, [100, 100, 100, 100, 100])
+    const compaction = fakeCompaction()
+    const host = fakeHost({
+      compaction: { enabled: true, thresholdRatio: 0.6, retainRatio: 0.16 },
+      services: { agentPresets: { serviceFor: () => compaction }, tokenMeter: meter, llm },
+    })
+
+    const observed = await host.preStep(preStepPayload(
+      { session, options: {} },
+      undefined,
+      { provider: 'p', model: 'm' },
+    ))
+
+    expect(observed.nextCalls).toBe(1)
+    expect(llm.resolveModelInfo).not.toHaveBeenCalled()
+    expect(meter.measure).not.toHaveBeenCalled()
+    expect(compaction.compactRegion).not.toHaveBeenCalled()
+  })
+
+  it('prices the step against payload modelSelection when it differs from the routed header', async () => {
+    // The routed header names a wide window; the step switches to a small one.
+    // Pricing the old route would leave 500 tokens under a 6000-token threshold.
+    const { session, seqs } = fakeSession([1, 2, 3, 4, 5], TOOL_ROUND_TRIP, { provider: 'old', model: 'wide' })
+    const meter = fakeMeter(seqs, [100, 100, 100, 100, 100])
+    const llm = fakeLlm({ 'old/wide': 10_000, 'new/small': 600 })
+    const compaction = fakeCompaction()
+    const host = fakeHost({
+      compaction: { enabled: true, thresholdRatio: 0.6, retainRatio: 0.16 },
+      services: { agentPresets: { serviceFor: () => compaction }, tokenMeter: meter, llm },
+    })
+
+    const observed = await host.preStep(preStepPayload(
+      { session, options: {} },
+      undefined,
+      { provider: 'new', model: 'small' },
+    ))
+
+    expect(observed.nextCalls).toBe(1)
+    expect(llm.resolveModelInfo).toHaveBeenCalledWith('new', 'small', expect.anything())
+    // The meter prices the step under the switched envelope, not the logged header.
+    expect(meter.measure.mock.calls[0]?.[1]).toMatchObject({ config: { provider: 'new', model: 'small' } })
+    // 500 against the selected 600-token window at 60%: threshold 360, so it compacts.
+    expect(compaction.compactRegion).toHaveBeenCalledWith(2, 4, expect.anything(), expect.anything())
+  })
+
+  it('applies the per-model override of the selected route on a model switch', async () => {
+    const { session, seqs } = fakeSession([1, 2, 3, 4, 5], TOOL_ROUND_TRIP, { provider: 'old', model: 'wide' })
+    const meter = fakeMeter(seqs, [100, 100, 100, 100, 100])
+    const llm = fakeLlm({ 'old/wide': 10_000, 'new/small': 1000 })
+    const compaction = fakeCompaction()
+    const host = fakeHost({
+      // The selected route's 0.3 threshold is 300; the default 0.6 threshold on
+      // its 1000-token window would be 600 and leave the 500-token surface alone.
+      compaction: { thresholdRatio: 0.6, retainRatio: 0.16, models: { new: { small: { thresholdRatio: 0.3, retainRatio: 0.05 } } } },
+      services: { agentPresets: { serviceFor: () => compaction }, tokenMeter: meter, llm },
+    })
+
+    const observed = await host.preStep(preStepPayload(
+      { session, options: {} },
+      undefined,
+      { provider: 'new', model: 'small' },
+    ))
+
+    expect(observed.nextCalls).toBe(1)
+    expect(llm.resolveModelInfo).toHaveBeenCalledWith('new', 'small', expect.anything())
     expect(compaction.compactRegion).toHaveBeenCalledTimes(1)
   })
 

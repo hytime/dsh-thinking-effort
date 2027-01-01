@@ -10,6 +10,20 @@
 
 ## [Unreleased]
 
+## [0.4.7] - 2027-01-01
+
+### 互換性と修正 / Compatibility and fixes
+
+- `configForms` の保存で、最初の `form.mutate` にエディターが読んだ revision を渡すようにしました。古いモデル配列はホストに拒否され、最新の読み直しから再構築して再試行するため、フォームミラーの新しい revision で並行編集を静かに上書きしません。
+- ゲートウェイ compat マッピングに `google-generative-ai`、`google-vertex`、`mistral-conversations` を追加し、DSH 0.4.1 のプロトコルゲートに合わせて Anthropic で `supportsStrictMode` を提供します。未知の空でないプロトコルは 18 フィールド全体へフォールバックせず、`api` が欠落している場合だけ従来の挙動を残します。
+- 圧縮範囲選択を DSH 0.4.1 に同期しました。未読のツール結果とそれを呼び出した assistant は保持予算を超えても範囲の後ろに残し、応答済みでツール対応が取れている端点だけで切ります。プリステップは `modelSelection` で切り替え先を価格評価し、ルーティング済みヘッダーのない初回ステップでは `agent.options` から推測しません。
+- サブエージェント既定値は DSH が明示的に選択していない場合だけ適用します。tool-subagent の `provider`/`model`/`reasoning_effort`、ネイティブ `subagentModelSelection.defaultModel`、経路変更、明示的な強度指定が優先され、親を単純に継承する子には従来どおりプラグイン既定値を適用します。
+- スライダーは `deepseek-account` / `deepseek-official` で `Off` を隠すネイティブメニューの規則を再現し（モデル既定が `Off` の場合を除く）、現在の強度が候補にない場合は生の値を示す未知位置を先頭に残します。`composer` はルート行に依存するようになりました。DSH はパッケージの単一ブラウザ bundle をルート行から読み込むため、ルート行をオフにするとスライダーも撤回されます。
+- 既定値補完は DSH 0.4.x で `llm.resolveModelInfo` を先に確認します。カタログ推理情報が解決できるモデルは継承を保ち、ルックアップに失敗した項目（pi-ai 1.12 で削除されたモデルを含む）はバッチ全体の拒否を避けるためスキップします。`llm` のない古いホストは従来の動作を維持します。
+- 言語セレクターはホストの locale snapshot が登録した全言語を一覧表示し（0.4.1 の `es`/`fr`/`de`/`ru`/`pt` を含む）、ホストが公開する場合は設定面を `configForms.whileServed` で `llm-pi-ai` に追従させます。
+- `opencode`、`compaction`、`subagent`、`migration` 子エントリの重複 `Config` 再エクスポートを削除しました。6 個のコンポーネント子パスに `./<subpath>/icon` を追加し、Cordis peer 範囲を 4.2/4.3 プレリリース線にも広げ、`hasSessionRemote()` は `modelCatalog` を持たない現行 `remote.session` を認識します。
+- 移行モーダルは初期フォーカス、Tab トラップ、Escape を Later 扱い、閉じる/アンマウント時のフォーカス復元、開いている間の背景 `inert`/`aria-hidden` を実装しました。リリース CI に Node 24 の `compatibility-latest` job を追加し、公式 `dsh plugin` で DSH `0.4.1-alpha.1` にインストールして生成された 7 エントリを検証します。ドキュメントも検証範囲・プロトコルゲート・今後のバージョン方針を更新しました。
+
 ## [0.4.6] - 2026-12-31
 
 ### 変更 / Changed

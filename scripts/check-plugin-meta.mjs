@@ -53,8 +53,19 @@ function checkLocaleExport(key, label) {
   }
 }
 
+/** Assert one static resource export points at an existing file. */
+function checkFileExport(key, label) {
+  const target = exports[key]
+  if (typeof target !== 'string') {
+    failures.push(`${label}: no export for ${key}`)
+    return
+  }
+  if (!existsSync(resolve(ROOT, target))) failures.push(`${label}: ${key} -> ${target} is missing`)
+}
+
 // The bundle row.
 for (const lang of LANGS) checkLocaleExport(`./locale/${lang}.json`, 'bundle')
+checkFileExport('./icon', 'bundle')
 
 // Each component row: its own title and description, in every language.
 for (const entry of ENTRIES) {
@@ -84,6 +95,9 @@ for (const entry of ENTRIES) {
     }
   }
   checkLocaleExport(`./${entry}/locale/*.json`, entry)
+  // DSH reads a subpath row's icon only as `<specifier>/icon`; it never
+  // consults the package root manifest for a subpath specifier.
+  checkFileExport(`./${entry}/icon`, entry)
 }
 
 // A row without its own text is indistinguishable from the bundle in the UI.

@@ -128,30 +128,49 @@ interface EffortView {
   readonly current: ModelSelection | null
   readonly efforts: readonly ModelReasoningEffort[]
   readonly effortIndex: number
+  readonly effectiveEffort: string | undefined
+  readonly unknownEffort: boolean
   readonly offersModelDefault: boolean
   readonly followingModelDefault: boolean
   readonly currentEffortLabel: string
 }
 
+/**
+ * DSH's native model menu hides `off` for its own routes unless the model
+ * explicitly defaults to it. The slider replaces that row, so it mirrors the
+ * same policy instead of exposing an option the native menu withheld.
+ */
+const OFF_HIDDEN_PROVIDERS: ReadonlySet<string> = new Set(['deepseek-account', 'deepseek-official'])
+
 /** Derive the effective effort position from the host-resolved directory. */
 function effortViewOf(state: ModelDirectoryState, t: Translation): EffortView {
   const current = state.current
   const reasoning = currentModelOf(state)?.reasoning
-  const efforts = reasoning?.efforts ?? EMPTY_EFFORTS
+  const allEfforts = reasoning?.efforts ?? EMPTY_EFFORTS
+  const hidesOff = current !== null && OFF_HIDDEN_PROVIDERS.has(current.provider)
+  const efforts = hidesOff
+    ? allEfforts.filter(effort => effort.id !== 'off' || effort.id === reasoning?.defaultEffort)
+    : allEfforts
   // `pending` is the selection the host has already accepted, so it is the
   // honest position of a drag in progress; `current` only catches up once the
   // host answers. A directory without it falls through to `current`.
   const effectiveEffort = (state.pending ?? current)?.reasoningEffort ?? reasoning?.defaultEffort
   const effortIndex = efforts.findIndex(({ id }) => id === effectiveEffort)
   const rangeEffort = efforts[effortIndex]
+  const unknownEffort = effectiveEffort !== undefined && effortIndex < 0
   const offersModelDefault = efforts.length > 0 && reasoning?.defaultEffort === undefined
   const followingModelDefault = current !== null
     && current.reasoningEffort === undefined
     && reasoning?.defaultEffort === undefined
   const currentEffortLabel = followingModelDefault
     ? t('seatFollowDefault')
-    : rangeEffort?.name ?? t('seatNoEfforts')
-  return { current, efforts, effortIndex, offersModelDefault, followingModelDefault, currentEffortLabel }
+    : unknownEffort
+      ? effectiveEffort!
+      : rangeEffort?.name ?? t('seatNoEfforts')
+  return {
+    current, efforts, effortIndex, effectiveEffort, unknownEffort,
+    offersModelDefault, followingModelDefault, currentEffortLabel,
+  }
 }
 
 /**
@@ -243,16 +262,36 @@ export function Slider({ directory, load, select, locked = false, t }: SliderPro
   const submittedSelectionRef = useRef<ModelSelection | null>(null)
   const previousRangeBusyRef = useRef<boolean | null>(null)
   const view = effortViewOf(state, t)
-  const { current, efforts, effortIndex, offersModelDefault, followingModelDefault, currentEffortLabel } = view
-  const positions = offersModelDefault
-    ? [
-        { key: 'default', label: t('seatDefaultTick'), isDefault: true },
-        ...efforts.map(effort => ({ key: effort.id, label: effort.name, isDefault: false })),
-      ]
-    : efforts.map(effort => ({ key: effort.id, label: effort.name, isDefault: false }))
+  const {
+    current, efforts, effortIndex, effectiveEffort, unknownEffort,
+    offersModelDefault, followingModelDefault, currentEffortLabel,
+  } = view
+  const positions = [
+    ...unknownEffort
+      ? [{ key: 'unknown', label: effectiveEffort!, isDefault: false, isUnknown: true, reasoningEffort: effectiveEffort }]
+      : [],
+    ...offersModelDefault
+      ? [{ key: 'default', label: t('seatDefaultTick'), isDefault: true, isUnknown: false, reasoningEffort: undefined }]
+      : [],
+    ...efforts.map(effort => ({
+      key: effort.id, label: effort.name, isDefault: false, isUnknown: false, reasoningEffort: effort.id,
+    })),
+  ]
   const maxPosition = positions.length - 1
-  const rangeValue = effortIndex < 0 ? 0 : (offersModelDefault ? effortIndex + 1 : effortIndex)
-  const activePosition = rangeValue > 0 || followingModelDefault ? rangeValue : -1
+  const defaultOffset = unknownEffort ? 1 : 0
+  const effortOffset = defaultOffset + (offersModelDefault ? 1 : 0)
+  const rangeValue = unknownEffort
+    ? 0
+    : effortIndex >= 0
+      ? effortIndex + effortOffset
+      : 0
+  const activePosition = unknownEffort
+    ? 0
+    : followingModelDefault && offersModelDefault
+      ? defaultOffset
+      : effortIndex >= 0
+        ? effortIndex + effortOffset
+        : -1
   const hasDirectoryError = state.status === 'error' && state.error !== null
   /**
    * The native menu computes its `locked` prop from `locked || pending !== null`
@@ -316,14 +355,14 @@ export function Slider({ directory, load, select, locked = false, t }: SliderPro
 
   const onRangeChange = (event: ChangeEvent<HTMLInputElement>): void => {
     if (current === null) return
-    const position = Number(event.currentTarget.value)
-    if (offersModelDefault && position === 0) {
+    const position = positions[Number(event.currentTarget.value)]
+    if (position === undefined) return
+    if (position.isDefault) {
       submit({ provider: current.provider, model: current.model })
       return
     }
-    const effort = efforts[offersModelDefault ? position - 1 : position]
-    if (effort === undefined) return
-    submit({ provider: current.provider, model: current.model, reasoningEffort: effort.id })
+    if (position.reasoningEffort === undefined) return
+    submit({ provider: current.provider, model: current.model, reasoningEffort: position.reasoningEffort })
   }
 
   if (efforts.length === 0) {
@@ -388,6 +427,7 @@ export function Slider({ directory, load, select, locked = false, t }: SliderPro
           className: index === activePosition ? `${css.tick} ${css.activeTick}` : css.tick,
           ...index === activePosition ? { 'data-seat-active': 'true' } : {},
           ...position.isDefault ? { 'data-seat-default-position': 'true' } : {},
+          ...position.isUnknown ? { 'data-seat-unknown-position': 'true' } : {},
           key: position.key,
           // Same fraction the pips use, so a label sits under its own pip.
           style: { left: `${(index / Math.max(maxPosition, 1)) * 100}%` },

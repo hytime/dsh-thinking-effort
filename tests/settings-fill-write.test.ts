@@ -266,9 +266,10 @@ function createService(model: SettingsModel, options: ServiceOptions = {}) {
  * queues its successor rather than starting it, so a test that awaits only the
  * first scheduled callback would observe an intermediate document.
  */
-async function runFill(service: ReturnType<typeof createService>): Promise<void> {
+async function runFill(service: ReturnType<typeof createService>, llm?: { resolveModelInfo: (provider: string, model: string) => Promise<unknown> }): Promise<void> {
   const context = {
     settings: service.settings,
+    ...(llm === undefined ? {} : { get: (name: string) => name === 'llm' ? llm : undefined }),
     timeout: (callback: () => void) => {
       service.scheduled.push(callback)
       return () => {}
@@ -556,5 +557,61 @@ describe('the provider-defaults fill leaves entries a lower layer supplies alone
     } finally {
       spy.mockRestore()
     }
+  })
+})
+
+describe('the provider-defaults fill consults the live model registry', () => {
+  it('does not pin defaults over catalog reasoning, but still fills a hand-declared model without any', async () => {
+    const service = createService('entry-config')
+    const llm = {
+      resolveModelInfo: async (provider: string, model: string) => {
+        if (provider === 'sub2api' && model === 'deepseek-v4-flash') return { reasoning: { efforts: [{ id: 'high' }] } }
+        if (provider === 'catalog' && model === 'glm-5.2') return { reasoning: { efforts: [{ id: 'high' }] } }
+        return {}
+      },
+    }
+    await runFill(service, llm)
+
+    expect(service.mutations).toEqual([{
+      ns: NS,
+      ops: [{
+        op: 'set',
+        path: ['providers', 'sub2api', 'models'],
+        value: [
+          { id: 'claude-sonnet-4-6', name: 'claude-sonnet-4-6', reasoningEfforts: LEVELS },
+          { id: 'deepseek-v4-flash', name: 'deepseek-v4-flash', contextWindow: 1000000 },
+        ],
+      }],
+    }])
+    expect(service.document()).toEqual({
+      providers: {
+        sub2api: {
+          apiKeyEnv: 'SUB2API_API_KEY',
+          api: 'openai-responses',
+          baseURL: 'http://localhost:8179',
+          models: [
+            { id: 'claude-sonnet-4-6', name: 'claude-sonnet-4-6', reasoningEfforts: LEVELS },
+            { id: 'deepseek-v4-flash', name: 'deepseek-v4-flash', contextWindow: 1000000 },
+          ],
+        },
+        catalog: { modelOverrides: { 'glm-5.2': { contextWindow: 200000 } } },
+      },
+    })
+  })
+
+  it('skips models whose lookup fails so one stale override cannot reject the whole mutate', async () => {
+    const service = createService('entry-config')
+    await runFill(service, {
+      resolveModelInfo: async () => { throw new Error('model removed from catalog') },
+    })
+
+    expect(service.mutations).toEqual([])
+    expect(service.document().providers).toEqual(userSection().providers)
+  })
+
+  it('keeps the historical fill when the host exposes no llm service', async () => {
+    const service = createService('entry-config')
+    await runFill(service)
+    expect(service.document()).toEqual(filledSection())
   })
 })

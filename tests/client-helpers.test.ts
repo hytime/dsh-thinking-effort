@@ -1631,8 +1631,11 @@ describe('route protocol gating of gateway compat fields', () => {
     expect(fieldsForApi(responseApi)).toContain('supportsDeveloperRole')
     expect(fieldsForApi(responseApi)).toContain('supportsStrictMode')
     expect(fieldsForApi(responseApi)).toContain('supportsLongCacheRetention')
-    expect(fieldsForApi('anthropic-messages')).toEqual(['supportsLongCacheRetention'])
+    expect(fieldsForApi('anthropic-messages')).toEqual(['supportsStrictMode', 'supportsLongCacheRetention'])
     expect(fieldsForApi('bedrock-converse-stream')).toEqual(['supportsStrictMode'])
+    expect(fieldsForApi('google-generative-ai')).toEqual(['supportsStrictMode'])
+    expect(fieldsForApi('google-vertex')).toEqual(['supportsStrictMode'])
+    expect(fieldsForApi('mistral-conversations')).toEqual(['supportsStrictMode'])
     expect(fieldsForApi(undefined)).toEqual(GATEWAY_COMPAT_FIELD_KEYS)
     // The object form resolves like the string form. `openai-completions` no
     // longer offers EVERY registry field — `supportsMaxOutputTokens` is
@@ -1657,11 +1660,11 @@ describe('route protocol gating of gateway compat fields', () => {
     expect(editable.editableFields).not.toContain('thinkingFormat')
   })
 
-  it('keeps all fields editable when the api is absent', () => {
+  it('keeps all fields editable when the api is absent and hides them for an unknown protocol', () => {
     const plain = editableProviderCompatFields('modern', realGatewaySchema)
     expect(plain.editableFields).toEqual(GATEWAY_COMPAT_FIELD_KEYS)
     const unknown = editableProviderCompatFields('modern', realGatewaySchema, 'not-a-protocol')
-    expect(unknown.editableFields).toEqual(GATEWAY_COMPAT_FIELD_KEYS)
+    expect(unknown.editableFields).toEqual([])
   })
 
   it('filters provider route availability by the route api protocol', () => {
@@ -1790,6 +1793,7 @@ describe('shared conflict and revision helpers', () => {
 
   it('probes the session remote through the compat module', () => {
     expect(hasSessionRemote({ get: () => ({ modelCatalog: () => undefined }) } as never)).toBe(true)
+    expect(hasSessionRemote({ get: () => ({ state: () => undefined }) } as never)).toBe(true)
     expect(hasSessionRemote({ get: () => ({}) } as never)).toBe(false)
   })
 })

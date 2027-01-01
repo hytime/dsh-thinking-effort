@@ -163,18 +163,17 @@ export function useSaveQueue({ settings, t, onAccepted, reload, setBusy, setErro
     const run = async (): Promise<void> => {
       const form = formForWrite(ns)
       if (form !== undefined) {
-        // The form owns a serialized write queue, a revision fence and a
-        // post-refusal re-read, so the panel no longer fences the FIRST attempt
-        // itself against its mount-time revision. That fence does not cover the
-        // rebuild-and-retry below, which still runs. The first attempt omits
-        // `expectedRevision` on purpose: the form fences against the revision
-        // IT tracks, not the panel's mount-time copy, which is exactly the
-        // stale value the fence exists to supersede.
+        // The form owns a serialized write queue and a post-refusal re-read,
+        // but its queued `mutate` defaults to the revision of the form's own
+        // mirror when no revision is passed. That mirror can advance while
+        // this panel still holds an older `models` array: passing the panel's
+        // revision makes the Host reject the stale container, after which the
+        // rebuild below re-reads the document and replays freshly built ops.
         // Its `mutate` answers with a bare boolean and carries no descriptor, so
         // success refreshes through `reload` — the same projection the legacy
         // path reaches through `succeed` — rather than projecting an empty
         // value, which would blank the provider and model views.
-        if (await form.mutate(ops)) { onSuccess?.(); reload(successMessage); return }
+        if (await form.mutate(ops, revision)) { onSuccess?.(); reload(successMessage); return }
         // A refusal is retried ONCE, and only for a caller that supplied
         // `rebuildOps`: replaying a stale container array would succeed while
         // discarding the concurrent change that caused the refusal. The rebuild

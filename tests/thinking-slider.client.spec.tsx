@@ -41,10 +41,10 @@ const reasoning = {
 
 function state(overrides: Partial<ModelDirectoryState> = {}): ModelDirectoryState {
   return {
-    current: { provider: 'deepseek-official', model: 'deepseek-v4-flash' },
+    current: { provider: 'opencode-go', model: 'deepseek-v4-flash' },
     routable: true,
     groups: [{
-      id: 'deepseek-official',
+      id: 'opencode-go',
       name: 'DeepSeek',
       models: [{
         id: 'deepseek-v4-flash',
@@ -175,7 +175,7 @@ describe('effort menu entry', () => {
 
     // State updates while open keep the native row hidden.
     act(() => {
-      directory.set(state({ status: 'selecting', pending: { provider: 'deepseek-official', model: 'deepseek-v4-flash', reasoningEffort: 'max' } }))
+      directory.set(state({ status: 'selecting', pending: { provider: 'opencode-go', model: 'deepseek-v4-flash', reasoningEffort: 'max' } }))
     })
     expect(nativeEffort.disabled).toBe(true)
     expect(nativeEffort.hasAttribute('data-te-native-effort-hidden')).toBe(true)
@@ -246,15 +246,15 @@ describe('effort menu entry', () => {
     act(() => {
       directory.set(state({
         status: 'selecting',
-        current: { provider: 'deepseek-official', model: 'deepseek-v4-flash' },
-        pending: { provider: 'deepseek-official', model: 'deepseek-v4-flash', reasoningEffort: 'max' },
+        current: { provider: 'opencode-go', model: 'deepseek-v4-flash' },
+        pending: { provider: 'opencode-go', model: 'deepseek-v4-flash', reasoningEffort: 'max' },
       }))
     })
     expect(item.textContent).toContain('Max')
 
     act(() => {
       directory.set(state({
-        current: { provider: 'deepseek-official', model: 'deepseek-v4-flash', reasoningEffort: 'max' },
+        current: { provider: 'opencode-go', model: 'deepseek-v4-flash', reasoningEffort: 'max' },
         pending: null,
       }))
     })
@@ -265,7 +265,7 @@ describe('effort menu entry', () => {
   it('shows the model-default caption when no explicit effort is selected', () => {
     const directory = createSnapshotStore(state({
       groups: [{
-        id: 'deepseek-official',
+        id: 'opencode-go',
         name: 'DeepSeek',
         models: [{
           id: 'deepseek-v4-flash',
@@ -283,7 +283,7 @@ describe('effort menu entry', () => {
   it('adds no menu entry for a model without reasoning effort levels', () => {
     const directory = createSnapshotStore(state({
       groups: [{
-        id: 'deepseek-official',
+        id: 'opencode-go',
         name: 'DeepSeek',
         models: [{ id: 'deepseek-v4-flash', name: 'DeepSeek-V4-Flash' }],
       }],
@@ -436,7 +436,7 @@ describe('effort slider pane', () => {
   it('shows the empty efforts state when the current model provides none', () => {
     const directory = createSnapshotStore(state({
       groups: [{
-        id: 'deepseek-official',
+        id: 'opencode-go',
         name: 'DeepSeek',
         models: [{ id: 'deepseek-v4-flash', name: 'DeepSeek-V4-Flash' }],
       }],
@@ -471,7 +471,7 @@ describe('effort slider pane', () => {
 
     act(() => { setRangeValue(input, '2') })
     expect(select).toHaveBeenCalledWith({
-      provider: 'deepseek-official',
+      provider: 'opencode-go',
       model: 'deepseek-v4-flash',
       reasoningEffort: 'max',
     })
@@ -516,7 +516,7 @@ describe('effort slider pane', () => {
     const select = vi.fn().mockResolvedValue(true)
     const modelDefaultState = state({
       groups: [{
-        id: 'deepseek-official',
+        id: 'opencode-go',
         name: 'DeepSeek',
         models: [{
           id: 'deepseek-v4-flash',
@@ -544,19 +544,19 @@ describe('effort slider pane', () => {
 
     act(() => { setRangeValue(range, '3') })
     expect(select).toHaveBeenCalledWith({
-      provider: 'deepseek-official',
+      provider: 'opencode-go',
       model: 'deepseek-v4-flash',
       reasoningEffort: 'max',
     })
     act(() => {
       directory.set({
         ...modelDefaultState,
-        current: { provider: 'deepseek-official', model: 'deepseek-v4-flash', reasoningEffort: 'max' },
+        current: { provider: 'opencode-go', model: 'deepseek-v4-flash', reasoningEffort: 'max' },
       })
     })
     act(() => { setRangeValue(range, '0') })
     expect(select).toHaveBeenLastCalledWith({
-      provider: 'deepseek-official',
+      provider: 'opencode-go',
       model: 'deepseek-v4-flash',
     })
     expect(select.mock.calls[1]?.[0]).not.toHaveProperty('reasoningEffort')
@@ -586,6 +586,85 @@ describe('effort slider pane', () => {
 
     dispose(root, container)
   })
+
+  it.each(['deepseek-official', 'deepseek-account'])('withholds Off for the %s route like the native menu', (provider) => {
+    const select = vi.fn().mockResolvedValue(true)
+    const directory = createSnapshotStore(state({
+      current: { provider, model: 'deepseek-v4-flash' },
+      groups: [{ id: provider, name: 'DeepSeek', models: [{ id: 'deepseek-v4-flash', name: 'DeepSeek-V4-Flash', reasoning }] }],
+    }))
+    const { container, root } = renderSlider({ directory, select, t })
+    const labels = [...container.querySelectorAll('[data-seat-scale] > span')].map(node => node.textContent)
+    expect(labels).toEqual(['High', 'Max'])
+    expect(container.textContent).not.toContain('Off')
+    dispose(root, container)
+  })
+
+  it('offers Off on a hidden provider when Off itself is the model default', () => {
+    const directory = createSnapshotStore(state({
+      current: { provider: 'deepseek-official', model: 'deepseek-v4-flash' },
+      groups: [{
+        id: 'deepseek-official',
+        name: 'DeepSeek',
+        models: [{
+          id: 'deepseek-v4-flash',
+          name: 'DeepSeek-V4-Flash',
+          reasoning: { efforts: reasoning.efforts, defaultEffort: 'off' },
+        }],
+      }],
+    }))
+    const { container, root } = renderSlider({ directory, t })
+    const labels = [...container.querySelectorAll('[data-seat-scale] > span')].map(node => node.textContent)
+    expect(labels).toEqual(['Off', 'High', 'Max'])
+    dispose(root, container)
+  })
+
+  it('keeps an unknown current effort as its own active position and can still choose Default', () => {
+    const select = vi.fn().mockResolvedValue(true)
+    const directory = createSnapshotStore(state({
+      current: { provider: 'opencode-go', model: 'deepseek-v4-flash', reasoningEffort: 'legacy' },
+      groups: [{
+        id: 'opencode-go',
+        name: 'DeepSeek',
+        models: [{
+          id: 'deepseek-v4-flash',
+          name: 'DeepSeek-V4-Flash',
+          reasoning: { efforts: [{ id: 'off', name: 'Off' }, { id: 'high', name: 'High' }] },
+        }],
+      }],
+    }))
+    const { container, root } = renderSlider({ directory, select, t })
+    const range = container.querySelector('[data-seat-input]') as HTMLInputElement
+    const unknown = container.querySelector('[data-seat-unknown-position]')
+    expect([...container.querySelectorAll('[data-seat-scale] > span')].map(node => node.textContent))
+      .toEqual(['legacy', '默认', 'Off', 'High'])
+    expect(unknown?.textContent).toBe('legacy')
+    expect(unknown?.getAttribute('data-seat-active')).toBe('true')
+    expect(range.value).toBe('0')
+    expect(range.getAttribute('aria-valuetext')).toBe('legacy')
+
+    act(() => { setRangeValue(range, '3') })
+    expect(select).toHaveBeenLastCalledWith({
+      provider: 'opencode-go', model: 'deepseek-v4-flash', reasoningEffort: 'high',
+    })
+    act(() => { setRangeValue(range, '1') })
+    expect(select).toHaveBeenLastCalledWith({ provider: 'opencode-go', model: 'deepseek-v4-flash' })
+    dispose(root, container)
+  })
+
+  it('keeps an unknown current effort coherent when the model has a fixed default', () => {
+    const directory = createSnapshotStore(state({
+      current: { provider: 'opencode-go', model: 'deepseek-v4-flash', reasoningEffort: 'legacy' },
+    }))
+    const { container, root } = renderSlider({ directory, t })
+    const range = container.querySelector('[data-seat-input]') as HTMLInputElement
+    expect([...container.querySelectorAll('[data-seat-scale] > span')].map(node => node.textContent))
+      .toEqual(['legacy', 'Off', 'High', 'Max'])
+    expect(range.value).toBe('0')
+    expect(container.querySelector('[data-seat-unknown-position]')?.getAttribute('data-seat-active')).toBe('true')
+    expect(range.getAttribute('aria-valuetext')).toBe('legacy')
+    dispose(root, container)
+  })
 })
 
 describe('continuous range dragging', () => {
@@ -606,7 +685,7 @@ describe('continuous range dragging', () => {
     act(() => {
       directory.set(state({
         status: 'selecting',
-        pending: { provider: 'deepseek-official', model: 'deepseek-v4-flash', reasoningEffort: 'max' },
+        pending: { provider: 'opencode-go', model: 'deepseek-v4-flash', reasoningEffort: 'max' },
       }))
     })
 
@@ -614,7 +693,7 @@ describe('continuous range dragging', () => {
     act(() => { setRangeValue(range, '0') })
     expect(select).toHaveBeenCalledTimes(2)
     expect(select).toHaveBeenLastCalledWith({
-      provider: 'deepseek-official',
+      provider: 'opencode-go',
       model: 'deepseek-v4-flash',
       reasoningEffort: 'off',
     })
@@ -631,7 +710,7 @@ describe('continuous range dragging', () => {
     act(() => {
       directory.set(state({
         status: 'selecting',
-        pending: { provider: 'deepseek-official', model: 'deepseek-v4-flash', reasoningEffort: 'max' },
+        pending: { provider: 'opencode-go', model: 'deepseek-v4-flash', reasoningEffort: 'max' },
       }))
     })
 
@@ -639,7 +718,7 @@ describe('continuous range dragging', () => {
     act(() => { setRangeValue(range, '0') })
     expect(select).toHaveBeenCalledTimes(2)
     expect(select).toHaveBeenLastCalledWith({
-      provider: 'deepseek-official',
+      provider: 'opencode-go',
       model: 'deepseek-v4-flash',
       reasoningEffort: 'off',
     })
@@ -656,7 +735,7 @@ describe('continuous range dragging', () => {
     act(() => {
       directory.set(state({
         status: 'selecting',
-        pending: { provider: 'deepseek-official', model: 'deepseek-v4-flash', reasoningEffort: 'max' },
+        pending: { provider: 'opencode-go', model: 'deepseek-v4-flash', reasoningEffort: 'max' },
       }))
     })
 
@@ -667,7 +746,7 @@ describe('continuous range dragging', () => {
 
     act(() => {
       directory.set(state({
-        current: { provider: 'deepseek-official', model: 'deepseek-v4-flash', reasoningEffort: 'max' },
+        current: { provider: 'opencode-go', model: 'deepseek-v4-flash', reasoningEffort: 'max' },
       }))
     })
     expect(range.value).toBe('2')

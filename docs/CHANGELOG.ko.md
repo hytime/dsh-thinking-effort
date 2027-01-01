@@ -10,6 +10,20 @@
 
 ## [Unreleased]
 
+## [0.4.7] - 2027-01-01
+
+### 호환성 및 수정 / Compatibility and fixes
+
+- `configForms` 저장 시 첫 `form.mutate`에 편집기가 읽은 revision을 전달합니다. 오래된 모델 배열은 호스트가 거부하고 최신 재읽기로 다시 구성해 재시도하므로, 폼 미러의 더 새로운 revision으로 동시 편집을 조용히 덮어쓰지 않습니다.
+- 게이트웨이 compat 매핑에 `google-generative-ai`, `google-vertex`, `mistral-conversations`를 추가하고 DSH 0.4.1 프로토콜 게이트에 맞춰 Anthropic에 `supportsStrictMode`를 제공합니다. 알 수 없는 비어 있지 않은 프로토콜은 18개 필드 전체로 폴백하지 않고 `api`가 누락된 경우에만 기존 동작을 유지합니다.
+- 압축 범위 선택을 DSH 0.4.1에 동기화했습니다. 읽지 않은 도구 결과와 이를 호출한 assistant는 보존 예산을 넘어도 범위 뒤에 남기며, 응답이 끝났고 도구 짝이 균형인 끝점에서만 자릅니다. pre-step은 `modelSelection`으로 모델 전환을 가격 평가하고, 라우팅된 요청 헤더가 없는 첫 단계는 더 이상 `agent.options`로 추측하지 않습니다.
+- 서브에이전트 기본값은 DSH가 이미 명시적으로 선택하지 않은 경우에만 적용합니다. tool-subagent의 `provider`/`model`/`reasoning_effort`, 네이티브 `subagentModelSelection.defaultModel`, 경로 변경, 명시적 추론 강도 표시가 우선하며 부모를 단순히 상속한 자식에는 플러그인 기본값을 적용합니다.
+- 슬라이더는 `deepseek-account` / `deepseek-official`에서 `Off`를 숨기는 네이티브 메뉴 규칙을 따르고(모델 기본값이 `Off`인 경우 제외), 현재 강도가 더 이상 제공되지 않으면 원래 값을 표시하는 알 수 없는 위치를 맨 앞에 유지합니다. `composer`는 이제 루트 행에 의존합니다. DSH는 패키지의 단일 브라우저 bundle을 루트 행에서 로드하므로 루트 행을 끄면 슬라이더도 함께 사라집니다.
+- 기본 강도 보완은 DSH 0.4.x에서 `llm.resolveModelInfo`를 먼저 확인합니다. 카탈로그 추론 정보가 이미 해석되는 모델은 카탈로그 상속을 유지하고, 조회 실패 항목(pi-ai 1.12에서 삭제된 모델 포함)은 전체 batch 거부를 피하기 위해 건너뜁니다. `llm`이 없는 구 호스트는 기존 동작을 유지합니다.
+- 언어 선택기는 호스트 locale snapshot에 등록된 모든 언어를 표시합니다(0.4.1의 `es`/`fr`/`de`/`ru`/`pt` 포함). 호스트가 제공하면 설정 화면은 `configForms.whileServed`를 통해 `llm-pi-ai` 서비스 상태를 따릅니다.
+- `opencode`, `compaction`, `subagent`, `migration` 하위 진입점의 중복 `Config` 재수출을 제거했습니다. 6개 컴포넌트 하위 경로에 `./<subpath>/icon`을 추가하고 Cordis peer 범위를 4.2/4.3 프리릴리스 라인까지 확장했으며, `hasSessionRemote()`는 `modelCatalog`가 없는 최신 `remote.session`도 인식합니다.
+- 레거시 마이그레이션 모달에 초기 포커스, Tab 트랩, Escape를 Later로 처리, 닫기/언마운트 시 포커스 복원, 열려 있는 동안 배경 `inert`/`aria-hidden`을 구현했습니다. 릴리스 CI에 Node 24 `compatibility-latest` job을 추가하여 공식 `dsh plugin`으로 DSH `0.4.1-alpha.1`에 설치하고 생성된 7개 항목을 검증합니다. 문서도 검증 범위, 프로토콜 게이트, 향후 버전 정책을 갱신했습니다.
+
 ## [0.4.6] - 2026-12-31
 
 ### 변경 / Changed

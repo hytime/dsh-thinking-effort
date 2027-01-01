@@ -309,6 +309,11 @@ export function installOpenCodeSession(ctx: HostContext): void {
   ctx.effect(() => {
     const storage = new AsyncLocalStorage<OpenCodeSessionRequest>()
     const formatter = new OpenCodeSessionFormatter()
+    // DSH 0.4.1's `llm-pi-ai/request-headers` hook is synchronous and runs
+    // before Harness attribution, while this formatter can await an expression
+    // or script and `user-agent` must be written after attribution. The fetch
+    // wrapper therefore remains the shared transport for both headers on every
+    // supported host; an existing x-opencode-session is still never overwritten.
     const listenerDisposer = ctx.on('llm/stream', (...args: unknown[]) => {
       const next = args[1]
       if (typeof next !== 'function') return undefined

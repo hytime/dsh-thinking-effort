@@ -37,6 +37,21 @@ export interface ProviderDefaultsResult {
   readonly filled: number
 }
 
+/**
+ * Entries whose effective model already has reasoning metadata from the
+ * installed catalog, or whose route/model lookup failed. The host's schema
+ * projection does not merge pi-ai's catalog, so a missing `reasoningEfforts`
+ * here can mean “inherit the catalog”, not “this model has none”. Writing
+ * defaults into those entries would pin catalog behavior and can make the
+ * whole provider fail validation when a catalog model was removed.
+ */
+interface FillSkip {
+  readonly models: ReadonlyMap<string, ReadonlySet<string>>
+  readonly overrides: ReadonlyMap<string, ReadonlySet<string>>
+}
+
+const NO_FILL_SKIP: FillSkip = { models: new Map(), overrides: new Map() }
+
 /** One read of the user's own layer, by {@link readUserLayer}. */
 interface UserLayerRead {
   /** The layer's `providers`, or `undefined` when it declares none. */
@@ -132,13 +147,17 @@ function readUserLayer(settings: HostSettings, namespace: string): UserLayerRead
  * entry past the user's own list, are counted as missing but unreachable.
  */
 function withDefaultLevels(
+  route: string,
   userModels: readonly unknown[],
   resolvedModels: readonly unknown[],
   skipped: SkippedDefaults,
+  skip: FillSkip,
 ): { readonly models: unknown[]; readonly changed: number } {
   const reachable = userModels.flatMap((userEntry, index) => {
     const resolved = resolvedModels[index]
     if (record(resolved)?.reasoningEfforts !== undefined) return []
+    const id = record(userEntry)?.id
+    if (typeof id === 'string' && skip.models.get(route)?.has(id) === true) return []
     skipped.missing += 1
     if (!isUnknownRecord(userEntry)) {
       skipped.unmatched += 1
@@ -149,6 +168,8 @@ function withDefaultLevels(
 
   for (const resolved of resolvedModels.slice(userModels.length)) {
     if (record(resolved)?.reasoningEfforts !== undefined) continue
+    const id = record(resolved)?.id
+    if (typeof id === 'string' && skip.models.get(route)?.has(id) === true) continue
     skipped.missing += 1
     skipped.unmatched += 1
   }
@@ -162,11 +183,15 @@ function withDefaultLevels(
 
 /** Every resolved entry that still lacks a level set, none of them writable. */
 function countUnreachable(
+  route: string,
   resolvedModels: readonly unknown[],
   skipped: SkippedDefaults,
+  skip: FillSkip,
 ): { readonly models: unknown[]; readonly changed: number } {
   for (const resolved of resolvedModels) {
     if (record(resolved)?.reasoningEfforts !== undefined) continue
+    const id = record(resolved)?.id
+    if (typeof id === 'string' && skip.models.get(route)?.has(id) === true) continue
     skipped.missing += 1
     skipped.unmatched += 1
   }
@@ -208,6 +233,7 @@ function countUnreachable(
 export function fillProviderDefaults(
   providers: unknown,
   user: unknown,
+  skip: FillSkip = NO_FILL_SKIP,
 ): ProviderDefaultsResult & { readonly skipped: SkippedDefaults } {
   const skipped = { missing: 0, unmatched: 0 }
   if (!isUnknownRecord(providers)) return { ops: [], filled: 0, skipped }
@@ -228,8 +254,8 @@ export function fillProviderDefaults(
       // into at all, but its entries are still missing levels and still
       // unreachable, so they are counted rather than passed over.
       const merged = Array.isArray(userModels)
-        ? withDefaultLevels(userModels, models, skipped)
-        : countUnreachable(models, skipped)
+        ? withDefaultLevels(route, userModels, models, skipped, skip)
+        : countUnreachable(route, models, skipped, skip)
       if (merged.changed > 0) {
         ops.push({ op: 'set', path: ['providers', route, 'models'], value: merged.models })
         filled += merged.changed
@@ -240,6 +266,7 @@ export function fillProviderDefaults(
     if (isUnknownRecord(overrides)) {
       for (const [id, rawEntry] of Object.entries(overrides)) {
         if (!isUnknownRecord(rawEntry) || rawEntry.reasoningEfforts !== undefined) continue
+        if (skip.overrides.get(route)?.has(id) === true) continue
         skipped.missing += 1
         filled += 1
         ops.push({
@@ -324,6 +351,74 @@ function autoFillEnabled(settings: HostSettings, ownSection: string): boolean {
   return user?.autoFillDefaults !== false
 }
 
+/**
+ * Ask the running LLM registry which entries already resolve reasoning (or no
+ * longer resolve at all). A missing llm service or resolveModelInfo method — as
+ * on older hosts and the lightweight unit contexts — keeps the historical fill
+ * behavior. Any lookup failure is treated as “do not write this entry”: a
+ * removed catalog model or a temporarily invalid route must not poison the
+ * batch of path operations for every other provider.
+ */
+async function catalogFillSkip(
+  ctx: HostContext,
+  providers: unknown,
+  user: unknown,
+): Promise<FillSkip | undefined> {
+  const llm = ctx.get?.('llm')
+  if (!isUnknownRecord(llm) || typeof llm.resolveModelInfo !== 'function') return undefined
+  const resolve = llm.resolveModelInfo as (provider: string, model: string) => Promise<unknown>
+  if (!isUnknownRecord(providers)) return undefined
+  const userProviders = record(user)
+  const models = new Map<string, Set<string>>()
+  const overrides = new Map<string, Set<string>>()
+  const pending: Array<{ kind: 'models' | 'overrides'; route: string; id: string }> = []
+
+  for (const [route, rawProfile] of Object.entries(providers)) {
+    if (!isProviderProfile(rawProfile)) continue
+    const ownProfile = record(userProviders?.[route])
+    const userModels = ownProfile?.models
+    if (Array.isArray(rawProfile.models) && Array.isArray(userModels)) {
+      for (const [index, userEntry] of userModels.entries()) {
+        if (!isUnknownRecord(userEntry) || userEntry.reasoningEfforts !== undefined) continue
+        if (record(rawProfile.models[index])?.reasoningEfforts !== undefined) continue
+        if (typeof userEntry.id !== 'string' || userEntry.id.length === 0) continue
+        pending.push({ kind: 'models', route, id: userEntry.id })
+      }
+    }
+    if (isUnknownRecord(rawProfile.modelOverrides)) {
+      for (const [id, rawEntry] of Object.entries(rawProfile.modelOverrides)) {
+        if (!isUnknownRecord(rawEntry) || rawEntry.reasoningEfforts !== undefined) continue
+        pending.push({ kind: 'overrides', route, id })
+      }
+    }
+  }
+
+  await Promise.all(pending.map(async ({ kind, route, id }) => {
+    const bucket = kind === 'models' ? models : overrides
+    const add = (): void => {
+      let set = bucket.get(route)
+      if (set === undefined) {
+        set = new Set()
+        bucket.set(route, set)
+      }
+      set.add(id)
+    }
+    try {
+      const info = await resolve.call(llm, route, id)
+      // The catalog supplies selectable levels even though the user-layer
+      // entry omitted the field. Fill must not turn that inheritance into an
+      // explicit override.
+      if (isUnknownRecord(info) && isUnknownRecord(info.reasoning)) add()
+    } catch {
+      // Removed model ids and currently unresolvable routes are skipped so a
+      // single stale override cannot make the host reject the whole batch.
+      add()
+    }
+  }))
+
+  return { models, overrides }
+}
+
 async function fillDefaults(settings: HostSettings, ctx: HostContext): Promise<FillOutcome> {
   if (settings.writable !== true) return { filled: 0 }
   // Disabled is a settled verdict, not a retryable unreadable section.
@@ -343,7 +438,8 @@ async function fillDefaults(settings: HostSettings, ctx: HostContext): Promise<F
   // re-checked; the retry is not speculative, it is the read the fill needs.
   if (!user.readable) return notYet
 
-  const result = fillProviderDefaults(section.providers, user.providers)
+  const skip = await catalogFillSkip(ctx, section.providers, user.providers)
+  const result = fillProviderDefaults(section.providers, user.providers, skip ?? NO_FILL_SKIP)
   reportSkipped(result.skipped)
   // Every entry still missing a level that the user's own layer does not carry
   // is one a retry cannot reach either, so only the reachable remainder is

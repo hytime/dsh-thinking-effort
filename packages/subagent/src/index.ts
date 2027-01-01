@@ -173,6 +173,122 @@ function subagentAgentOf(payload: unknown): Record<string, unknown> | undefined 
   return session.header.origin === 'subagent' ? agent : undefined
 }
 
+/** The host surface needed for precedence checks; `get` stays optional for older hosts. */
+type SelectionContext = Pick<HostContext, 'settings' | 'fiber'> & {
+  readonly get?: HostContext['get']
+}
+
+/**
+ * Decisions made at `agent/created`, keyed by the live agent.
+ *
+ * The created hook sees the child's resolved options and the parent's live
+ * selection at the same moment. Recomputing later would compare against a
+ * parent that may since have switched models, so `agent/request` reads the
+ * recorded decision instead.
+ */
+const dshOwnedSelections = new WeakMap<object, boolean>()
+
+function ownString(record: Record<string, unknown>, key: string): string | undefined {
+  const value = record[key]
+  return typeof value === 'string' && value.length > 0 ? value : undefined
+}
+
+/**
+ * Read the delegating parent's current model choice, when the host exposes the
+ * agent registry.
+ *
+ * DSH 0.4.1 records the direct creator as `session.header.parentSession` and
+ * serves live agents through `ctx.get('agents')`. Older hosts may lack either;
+ * `undefined` then means the parent's selection is unknown, not absent.
+ */
+function parentSelectionOf(
+  ctx: SelectionContext,
+  agent: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  const session = isUnknownRecord(agent.session) ? agent.session : undefined
+  const header = session !== undefined && isUnknownRecord(session.header) ? session.header : undefined
+  const parentId = header !== undefined ? ownString(header, 'parentSession') : undefined
+  if (parentId === undefined || typeof ctx.get !== 'function') return undefined
+
+  let agents: unknown
+  try {
+    agents = ctx.get('agents')
+  } catch {
+    return undefined
+  }
+  if (!isUnknownRecord(agents) || typeof agents.get !== 'function') return undefined
+  const parent = Reflect.apply(agents.get, agents, [parentId])
+  if (!isUnknownRecord(parent) || !isUnknownRecord(parent.model)) return undefined
+  if (typeof parent.model.current !== 'function') return undefined
+  const selection = Reflect.apply(parent.model.current, parent.model, [])
+  if (!isUnknownRecord(selection)) return undefined
+  return ownString(selection, 'provider') !== undefined && ownString(selection, 'model') !== undefined
+    ? selection
+    : undefined
+}
+
+/**
+ * Whether DSH itself chose this child's model selection, which the plugin's
+ * configured subagent defaults must not replace.
+ *
+ * DSH 0.4.1's `resolveChildAgentOptions(parent, requested, depth)` builds the
+ * child's `agent.options` by spreading the parent's current selection and then
+ * the requested options. Three observable cases mean DSH made an explicit
+ * choice:
+ *
+ * 1. The child's `agent.options.provider`/`model` differ from the parent's
+ *    current route. This covers `provider`/`model` passed to the tool-subagent
+ *    tool and the native `subagentModelSelection.defaultModel` route, both of
+ *    which reach the child as requested options.
+ * 2. The child carries an own `reasoningEffort` property whose value is
+ *    `undefined`. DSH writes that property for every complete selection whose
+ *    effort is left to the model default (`reasoning_effort` omitted, or a
+ *    route chosen by native `defaultModel`); plain inheritance from a parent
+ *    with no effort never creates the property. This also recognizes a native
+ *    `defaultModel` that happens to equal the parent's route.
+ * 3. The child's own `reasoningEffort` differs from the parent's. That is an
+ *    explicit `reasoning_effort` (or a configured child effort) replacing the
+ *    inherited value. Any explicit route selection is a complete DSH selection,
+ *    so a route change that cleared the effort is likewise left to DSH.
+ *
+ * When the parent cannot be resolved, only case 2 is unambiguous and used.
+ * Without `agent.options` this is an older host: `false` keeps the legacy
+ * agent/request behavior untouched.
+ *
+ * A child that explicitly requests the same route and the same effort the
+ * parent already uses leaves no observable difference from pure inheritance;
+ * it is treated as inherited so ordinary subagents still receive the plugin
+ * defaults. Likewise, the parent's selection is sampled at creation time, and
+ * a concurrent switch on the parent cannot be distinguished from an override.
+ */
+function childSelectionOwnedByDsh(
+  ctx: SelectionContext,
+  agent: Record<string, unknown>,
+): boolean {
+  if (!isUnknownRecord(agent.options)) return false
+  const options = agent.options
+  const parent = parentSelectionOf(ctx, agent)
+  const childProvider = ownString(options, 'provider')
+  const childModel = ownString(options, 'model')
+  const parentProvider = parent !== undefined ? ownString(parent, 'provider') : undefined
+  const parentModel = parent !== undefined ? ownString(parent, 'model') : undefined
+
+  const routeChanged = childProvider !== undefined && childModel !== undefined
+    && parentProvider !== undefined && parentModel !== undefined
+    && (childProvider !== parentProvider || childModel !== parentModel)
+
+  const childHasEffortKey = Object.prototype.hasOwnProperty.call(options, 'reasoningEffort')
+  const childEffort = ownString(options, 'reasoningEffort')
+  const parentEffort = parent !== undefined ? ownString(parent, 'reasoningEffort') : undefined
+
+  // An own `undefined` is DSH's marker for "let the selected model's default
+  // effort apply"; pure inheritance from a parent without effort omits the key.
+  const modelDefaultMarker = childHasEffortKey && options.reasoningEffort === undefined
+  const effortDiffers = childHasEffortKey && parent !== undefined && childEffort !== parentEffort
+
+  return routeChanged || modelDefaultMarker || effortDiffers
+}
+
 function hasAgentModelSelection(agent: Record<string, unknown> | undefined): boolean {
   const model = agent?.model
   return isUnknownRecord(model) && typeof model.current === 'function' && typeof model.select === 'function'
@@ -237,13 +353,22 @@ function applySubagentEffort(
 }
 
 /** Select a new-host subagent's configured route and effort before its first model step. */
-export function handleAgentCreated(ctx: Pick<HostContext, 'settings' | 'fiber'>, payload: unknown): void {
+export function handleAgentCreated(ctx: SelectionContext, payload: unknown): void {
   const agent = subagentAgentOf(payload)
   if (agent === undefined) return
   const model = isUnknownRecord(agent.model) ? agent.model : undefined
   if (model === undefined) return
 
   try {
+    // DSH 0.4.1 resolves explicit delegation and native `defaultModel` into
+    // `agent.options` before `agent/created`. Those choices outrank the
+    // plugin's configured defaults. An ordinary child inherits its parent's
+    // selection instead, which this check recognizes as not explicit so the
+    // plugin defaults still apply.
+    const ownedByDsh = childSelectionOwnedByDsh(ctx, agent)
+    dshOwnedSelections.set(agent, ownedByDsh)
+    if (ownedByDsh) return
+
     // Order matters: the route moves the selection, and the effort is then read
     // back from that new selection. Reversing the two would resolve a custom
     // effort against the parent's route, where the model does not declare it.
@@ -265,11 +390,14 @@ export function handleAgentCreated(ctx: Pick<HostContext, 'settings' | 'fiber'>,
  * leave the user believing the panel setting works.
  */
 function noteUnappliedRoute(
-  ctx: Pick<HostContext, 'settings' | 'fiber'>,
+  ctx: SelectionContext,
   agent: Record<string, unknown>,
   config: AgentRequestConfig,
+  ownedByDsh: boolean,
 ): void {
-  if (unappliedRouteWarned.has(agent)) return
+  // A DSH-owned selection is deliberate: the plugin's route was not supposed
+  // to apply, so reporting it as misapplied would be a false warning.
+  if (ownedByDsh || unappliedRouteWarned.has(agent)) return
   const route = readSubagentModel(ctx.settings, pluginSectionId())
   if (route === undefined) return
   if (config.provider === route.provider && config.model === route.model) return
@@ -283,7 +411,7 @@ function noteUnappliedRoute(
 }
 
 export async function handleAgentRequest(
-  ctx: Pick<HostContext, 'settings' | 'fiber'>,
+  ctx: SelectionContext,
   payload: unknown,
   next: () => Promise<unknown>,
 ): Promise<unknown> {
@@ -291,10 +419,11 @@ export async function handleAgentRequest(
   try {
     const agent = subagentAgentOf(payload)
     if (agent === undefined || !isAgentRequestConfig(config)) return config
+    const ownedByDsh = dshOwnedSelections.get(agent) ?? childSelectionOwnedByDsh(ctx, agent)
     // The route is applied at `agent/created`, and the request phase may not
     // change it, so a mismatch is only ever observable here.
-    noteUnappliedRoute(ctx, agent, config)
-    if (hasAgentModelSelection(agent)) return config
+    noteUnappliedRoute(ctx, agent, config, ownedByDsh)
+    if (ownedByDsh || hasAgentModelSelection(agent)) return config
     const effort = resolveSubagentEffort(
       ctx.settings,
       config,

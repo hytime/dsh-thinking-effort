@@ -14,6 +14,29 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.7] - 2027-01-01
+
+### 兼容性与修复 / Compatibility and fixes
+
+- `configForms` 保存现在把编辑器读到的 revision 作为首次写入的期望 revision 传给 `form.mutate`，过期模型数组会被宿主拒绝并按最新文档重建重试，不再以表单镜像的新 revision 静默覆盖并发配置修改。
+- 网关 compat 映射补充 `google-generative-ai`、`google-vertex`、`mistral-conversations`，并按 DSH 0.4.1 协议门控为 Anthropic 开放 `supportsStrictMode`；未知非空协议不再回退为全部 18 字段，只有缺失 `api` 保留旧回退。版本映射注释明确本插件只映射这 18 个字段，DSH 0.4.1 的额外字段不在当前子集内。
+- 压缩范围选择同步 DSH 0.4.1 语义：未读工具结果及其 assistant 调用在超出保留预算时仍留在压缩范围之后，只在已应答且工具配对平衡的端点切分；预步骤按 `modelSelection` 为模型切换计价，没有已路由请求头的首步不再用 `agent.options` 推断路由。
+- 子 agent 默认值仅在 DSH 未显式选择时应用：工具委派显式 `provider`/`model`/`reasoning_effort`、原生 `subagentModelSelection.defaultModel`、路由变化或显式档位标签均优先，普通继承父会话的子 agent 仍应用插件默认值。
+- 滑块复刻原生菜单对 `deepseek-account` / `deepseek-official` 隐藏 `Off` 的规则（模型默认 `Off` 时例外）；当前档位已不在可选列表时保留显示原始值的未知位置，使滑块、活动刻度和标签一致。`composer` 纳入根行依赖并更新说明：DSH 只从包根行加载浏览器 bundle，关闭根行也会卸载滑块。
+- 默认档位补齐在 DSH 0.4.x 先通过 `llm.resolveModelInfo` 检查当前模型：目录已提供推理档位的条目保持继承，查询失败（包括 pi-ai 1.12 已删除模型）的条目跳过，避免整批写入被拒绝；无 `llm` 的旧宿主保持旧行为。
+- 设置语言下拉改为使用宿主 locale 快照注册的全部语言（覆盖 0.4.1 的 `es`/`fr`/`de`/`ru`/`pt`）；设置页在宿主提供 `configForms.whileServed` 时跟随 `llm-pi-ai` 服务状态撤下/恢复。
+- `opencode`、`compaction`、`subagent`、`migration` 子入口不再重复导出根 `Config`，避免重复设置分区；为 6 个组件子路径导出 `./<subpath>/icon`，Cordis peer 范围覆盖 4.2/4.3 预发布线，`hasSessionRemote()` 兼容不再提供 `modelCatalog` 的新版 `remote.session`。
+- 迁移弹窗补齐初始焦点、Tab 焦点陷阱、Escape 等同 Later、关闭/卸载恢复焦点及打开期间背景 `inert`/`aria-hidden`。发布 CI 新增 Node 24 的 `compatibility-latest` job，用官方 `dsh plugin` 将包安装进 DSH `0.4.1-alpha.1` 并验证生成的组合树；文档同步已验证范围、协议门控和未来版本策略。
+- `configForms` saves now fence the first `form.mutate` call with the revision the editor read; a stale model array is rejected and rebuilt from a fresh read instead of silently overwriting concurrent edits with the form mirror's newer revision.
+- Gateway compat mapping now includes `google-generative-ai`, `google-vertex`, and `mistral-conversations`, and follows DSH 0.4.1 protocol gates by offering `supportsStrictMode` to Anthropic. Unknown non-empty protocols no longer fall back to all 18 fields; only a missing `api` keeps the legacy fallback. Version-map comments now state that this plugin maps only its 18-field subset and that newer DSH fields are outside it.
+- Compaction range selection follows DSH 0.4.1: unread tool results and their assistant call stay behind the range even above the retention budget, cuts occur at answered and tool-pairing-balanced endpoints, pre-step pricing uses the payload `modelSelection`, and a first step without a routed request header no longer guesses from `agent.options`.
+- Subagent defaults now apply only when DSH has not already chosen: explicit tool-subagent `provider`/`model`/`reasoning_effort`, native `subagentModelSelection.defaultModel`, route changes, and explicit effort markers all win. Ordinary children that merely inherit the parent still receive the plugin defaults.
+- The slider mirrors the native menu's `Off` withholding for `deepseek-account` / `deepseek-official` (unless `Off` is the model default) and keeps a raw-value unknown position when the current effort is no longer offered, keeping the knob, active tick, and label aligned. `composer` is now dependent on the root row: DSH loads the package's single browser bundle from the bare root row, so switching the root row off withdraws the slider too.
+- Default-level fill asks `llm.resolveModelInfo` first on DSH 0.4.x: catalog models that already resolve reasoning keep their catalog inheritance, and failed lookups (including models removed by pi-ai 1.12) are skipped so one stale entry cannot reject the whole mutate. Hosts without `llm` keep the previous behavior.
+- The settings language selector now lists every locale registered by the host snapshot (covering `es`/`fr`/`de`/`ru`/`pt` in 0.4.1), and the settings surfaces follow `llm-pi-ai` through `configForms.whileServed` when the host exposes it.
+- The `opencode`, `compaction`, `subagent`, and `migration` entries no longer re-export the root `Config`, removing duplicate settings sections. All six component subpaths export `./<subpath>/icon`; the Cordis peer range covers the 4.2/4.3 prerelease lines; and `hasSessionRemote()` recognizes current `remote.session` services without the retired `modelCatalog` method.
+- The legacy migration modal now manages initial focus, traps Tab, treats Escape as Later, restores focus on close/unmount, and marks background siblings `inert`/`aria-hidden` while open. Release CI adds a Node 24 `compatibility-latest` job that installs the package into DSH `0.4.1-alpha.1` through the official `dsh plugin` command and verifies the composed entries; docs now state the verified range, protocol gates, and future-version policy.
+
 ## [0.4.6] - 2026-12-31
 
 ### 变更 / Changed
