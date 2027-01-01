@@ -377,6 +377,43 @@ describe('client registration through the guarded context', () => {
 })
 
 describe('client registration', () => {
+  it('passes native OpenCode session Header support from the DSH boot release', async () => {
+    const target = globalThis as { __DSH_BOOT__?: unknown }
+    const previous = target.__DSH_BOOT__
+    target.__DSH_BOOT__ = { release: { version: '0.4.1-alpha.1' } }
+    try {
+      const harness = createHarness('modern')
+      apply(harness.context)
+      await flushSwitches()
+      const section = harness.registrations.find((entry) => entry.descriptor.name === 'settings.section')
+      const { props } = (section?.render as () => {
+        props: { nativeOpenCodeSessionHeader?: boolean }
+      })()
+      expect(props.nativeOpenCodeSessionHeader).toBe(true)
+    } finally {
+      if (previous === undefined) delete target.__DSH_BOOT__
+      else target.__DSH_BOOT__ = previous
+    }
+  })
+
+  it('keeps the OpenCode session Header control when the boot release has no version', async () => {
+    const target = globalThis as { __DSH_BOOT__?: unknown }
+    const previous = target.__DSH_BOOT__
+    delete target.__DSH_BOOT__
+    try {
+      const harness = createHarness('modern')
+      apply(harness.context)
+      await flushSwitches()
+      const section = harness.registrations.find((entry) => entry.descriptor.name === 'settings.section')
+      const { props } = (section?.render as () => {
+        props: { nativeOpenCodeSessionHeader?: boolean }
+      })()
+      expect(props.nativeOpenCodeSessionHeader).toBe(false)
+    } finally {
+      if (previous !== undefined) target.__DSH_BOOT__ = previous
+    }
+  })
+
   it('resolves takeover capabilities from the mounted settings descriptor', async () => {
     const harness = createHarness('legacy')
     harness.legacySettings.describe.mockResolvedValue({

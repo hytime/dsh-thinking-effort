@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { partEnabled, registerComponentSlot } from '@hytime/dsh-plugin-kit'
+import { hasNativeOpenCodeSessionHeaderFromBoot, partEnabled, registerComponentSlot } from '@hytime/dsh-plugin-kit'
 import { LOCALE_DATA } from './locales.js'
 import { settingsBridge } from './settings-bridge.js'
 import { createTakeoverRuntimeStore, observeTakeoverSettings } from './takeover-runtime.js'
@@ -108,6 +108,7 @@ export function apply(context: ClientContext, options: SettingsApplyOptions = {}
   const connection = context.get('connection') as import('@hytime/dsh-plugin-kit').ClientConnection | undefined
   const locale = context.get('locale') as ClientLocale
   const configForms = configFormsView(context)
+  const nativeOpenCodeSessionHeader = hasNativeOpenCodeSessionHeaderFromBoot()
   let mounted = false
 
   const mount = (settings: ReturnType<typeof settingsBridge>): void => {
@@ -144,7 +145,7 @@ export function apply(context: ClientContext, options: SettingsApplyOptions = {}
 
     const renderSettingsEditor = (): ReturnType<typeof createElement> => createElement(SectionEditor, {
       settings: observedSettings, locale, t: translate, takeoverRuntime: runtime,
-      switches, onMounted,
+      switches, onMounted, nativeOpenCodeSessionHeader,
     })
     // Both editor surfaces edit llm-pi-ai, so DSH 0.4.0+ withdraws them while
     // that namespace is not served. Older hosts lack whileServed and keep the

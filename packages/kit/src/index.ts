@@ -46,6 +46,7 @@ export type {
 export * from './compat/settings-model.js'
 export * from './compat/version-adapter.js'
 export * from './compat/version-map.js'
+export * from './compat/dsh-boot.js'
 export * from './compat/timer-service.js'
 export * from './client-types.js'
 export * from './plugin-settings.js'

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ALPHA3_PLUS_COMPAT_FIELDS } from '@hytime/dsh-plugin-kit'
 import { clientCapabilities, hostCapabilities } from '@hytime/dsh-plugin-kit'
-import { capabilitiesForVersion, settingsModelForVersion, takeoverSupportedForVersion, takeoverTransportForVersion } from '@hytime/dsh-plugin-kit'
+import { capabilitiesForVersion, hasNativeOpenCodeSessionHeader, hasNativeOpenCodeSessionHeaderFromBoot, readDshBootReleaseVersion, settingsModelForVersion, takeoverSupportedForVersion, takeoverTransportForVersion } from '@hytime/dsh-plugin-kit'
 import { resolveCompatibility } from '@hytime/dsh-plugin-kit'
 
 const legacy = { settings: 'legacy', externalLanguages: false } as const
@@ -50,6 +50,31 @@ describe('version capability map', () => {
     expect(takeoverTransportForVersion('0.1.6-alpha.2')).toBeUndefined()
     expect(takeoverSupportedForVersion('0.1.6-alpha.2')).toBe(false)
     expect(takeoverSupportedForVersion('bad')).toBe(false)
+  })
+
+  it('detects native OpenCode session Header support from DSH 0.2.0-rc.2 onward', () => {
+    expect(hasNativeOpenCodeSessionHeader('0.1.7-alpha.1')).toBe(false)
+    expect(hasNativeOpenCodeSessionHeader('0.2.0-rc.1')).toBe(false)
+    expect(hasNativeOpenCodeSessionHeader('0.2.0-rc.2')).toBe(true)
+    expect(hasNativeOpenCodeSessionHeader('0.2.2-alpha.3')).toBe(true)
+    expect(hasNativeOpenCodeSessionHeader('0.4.1-alpha.1')).toBe(true)
+    expect(hasNativeOpenCodeSessionHeader('0.9.0')).toBe(true)
+    expect(hasNativeOpenCodeSessionHeader('bad')).toBe(false)
+    expect(hasNativeOpenCodeSessionHeader(undefined)).toBe(false)
+  })
+
+  it('reads native OpenCode support from boot metadata only when it is valid', () => {
+    expect(readDshBootReleaseVersion({ __DSH_BOOT__: { release: { version: '0.4.1-alpha.1' } } }))
+      .toBe('0.4.1-alpha.1')
+    expect(hasNativeOpenCodeSessionHeaderFromBoot({
+      __DSH_BOOT__: { release: { version: '0.4.1-alpha.1' } },
+    })).toBe(true)
+    expect(hasNativeOpenCodeSessionHeaderFromBoot({
+      __DSH_BOOT__: { release: { version: '0.1.7-alpha.1' } },
+    })).toBe(false)
+    expect(readDshBootReleaseVersion({ __DSH_BOOT__: { release: {} } })).toBeUndefined()
+    expect(readDshBootReleaseVersion({ __DSH_BOOT__: 'invalid' })).toBeUndefined()
+    expect(hasNativeOpenCodeSessionHeaderFromBoot({})).toBe(false)
   })
 
   it('maps every release inside the supported window to the same capabilities', () => {

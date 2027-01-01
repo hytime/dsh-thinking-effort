@@ -194,6 +194,8 @@ function renderEditor(options: {
   liveStore?: { getSnapshot(): Record<string, 'on' | 'off'>; subscribe(listener: () => void): () => void }
   /** The once-per-mount re-read the entry supplies. */
   onMounted?: () => void
+  /** Whether the running DSH/pi-ai already sends the OpenCode session Header. */
+  nativeOpenCodeSessionHeader?: boolean
 } = {}): {
   container: HTMLDivElement
   root: Root
@@ -227,7 +229,7 @@ function renderEditor(options: {
       subscribe: () => () => undefined,
       // A static fixture never moves away from what it rendered.
     })
-    root.render(<SectionEditor settings={settings} locale={locale} t={text as Translation} takeoverRuntime={takeoverRuntime} switches={switchStore as never} {...options.onMounted === undefined ? {} : { onMounted: options.onMounted }} />)
+    root.render(<SectionEditor settings={settings} locale={locale} t={text as Translation} takeoverRuntime={takeoverRuntime} switches={switchStore as never} {...options.onMounted === undefined ? {} : { onMounted: options.onMounted }} {...options.nativeOpenCodeSessionHeader === undefined ? {} : { nativeOpenCodeSessionHeader: options.nativeOpenCodeSessionHeader }} />)
   })
   return {
     container,
@@ -538,6 +540,25 @@ describe('OpenCode session Client namespace state', () => {
     expect(view.container.textContent).toContain(text('opencodeSessionSaved'))
     expect(view.container.querySelector(`[data-scope="opencode-session"] button[aria-label="${text('saveOpenCodeSessionAria')}"]`)).toBeNull()
     expect(view.container.querySelector('[title="' + text('unsaved') + '"]')).toBeNull()
+    view.unmount()
+  })
+
+  it('hides the OpenCode session Header switch when DSH already supplies it natively', async () => {
+    const llm = openCodeLlmNamespace({ schema: realGatewaySchema })
+    const plugin = openCodeNamespace({
+      value: { opencodeSession: { providers: { provider: { models: { 'model-a': false } } } } },
+    })
+    const view = renderEditor({
+      namespaces: [plugin],
+      describe: async () => ({ ok: true, value: { namespaces: [llm, plugin] } }),
+      compatibilityProfile: 'modern',
+      nativeOpenCodeSessionHeader: true,
+    })
+    await settle()
+
+    openFirstModel(view.container)
+    expect(view.container.querySelector('[data-scope="opencode-session"]')).toBeNull()
+    expect(view.container.querySelector('[data-scope="opencode-format"]')).not.toBeNull()
     view.unmount()
   })
 

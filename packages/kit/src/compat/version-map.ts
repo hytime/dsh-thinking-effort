@@ -410,6 +410,18 @@ export function settingsModelForVersion(version: string): SettingsModel | undefi
 }
 
 /**
+ * Whether the Host's pi-ai runtime already supplies `x-opencode-session`.
+ *
+ * DSH `0.2.0-rc.1` bundles pi-ai `0.85.1` (no native Header); `0.2.0-rc.2`
+ * moves to pi-ai `0.87.1`, whose OpenCode routes derive the Header from
+ * `sessionId`. The plugin control is only needed below that release.
+ */
+export function hasNativeOpenCodeSessionHeader(version: unknown): boolean {
+  if (typeof version !== 'string' || !isValidSemver(version)) return false
+  return compareVersions(comparableVersion(version), comparableVersion('0.2.0-rc.2')) >= 0
+}
+
+/**
  * The settings model the plugin must code against. The live service decides,
  * because the same version can be reached through a compatibility provider;
  * the version map only answers when the service exposes neither shape. An

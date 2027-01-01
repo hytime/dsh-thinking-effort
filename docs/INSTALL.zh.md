@@ -58,7 +58,7 @@ version-map 按以下规则判断网关能力：
 
 ## OpenCode 会话 Header
 
-OpenCode 会话 Header 是模型编辑器中的模型级设置，不是 provider 全局设置，默认关闭。展开精确的 `provider/model`，只有目标服务确实要求 `x-opencode-session` 时才勾选「OpenCode 会话 Header」；开关拨动即保存，没有单独的保存按钮。
+OpenCode 会话 Header 是模型编辑器中的模型级设置，不是 provider 全局设置，默认关闭；仅当运行的 DSH/pi-ai 尚未原生提供 `x-opencode-session`（DSH `0.2.0-rc.2` 之前）时显示，新版 DSH 会隐藏此开关。展开精确的 `provider/model`，只有目标服务确实要求 `x-opencode-session` 时才勾选「OpenCode 会话 Header」；开关拨动即保存，没有单独的保存按钮。
 
 ### 默认发送什么
 
@@ -264,7 +264,7 @@ dsh plugin --profile <profile> add @hytime/dsh-thinking-effort
 安装指定版本：
 
 ```bash
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.8
 ```
 
 官方 CLI 会自动完成以下工作：
@@ -294,7 +294,7 @@ dsh plugin --profile <profile> update @hytime/dsh-thinking-effort
 升级到指定版本：
 
 ```bash
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.8
 ```
 
 升级后重新执行验证步骤。宿主侧代码需要重启 DSH；浏览器侧代码需要刷新 Web 页面。
@@ -314,7 +314,7 @@ github:hytime/dsh-thinking-effort
 
 ```bash
 dsh plugin --profile <profile> remove dsh-thinking-effort
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.8
 ```
 
 ### 3.2 旧依赖已被移除，但旧 bundle 残留
@@ -343,7 +343,7 @@ grep -n "dsh-thinking-effort" \
 ```bash
 dsh plugin --profile <profile> add github:hytime/dsh-thinking-effort#<old-commit>
 dsh plugin --profile <profile> remove dsh-thinking-effort
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.8
 ```
 
 这一步的目的不是继续使用旧插件，而是让官方 CLI 识别旧依赖并自动删除残留 bundle。不要手工把旧包名重新写入新的 bundle 列表。
