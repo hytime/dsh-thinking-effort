@@ -2577,6 +2577,10 @@ describe('SectionEditor configForms write path', () => {
 
     expect(form.mutate).toHaveBeenCalledTimes(1)
     const ops = form.mutate.mock.calls[0]?.[0] as SettingsOp[]
+    // The first attempt is fenced against the revision the editor read, not
+    // against the form mirror's newer revision: otherwise a stale `models`
+    // array would be accepted and overwrite concurrent edits.
+    expect(form.mutate.mock.calls[0]?.[1]).toBe(2)
     expect(ops).toHaveLength(1)
     expect(ops[0]?.path).toEqual(['providers', 'provider', 'models'])
     // The legacy transport is not touched at all on this host.
@@ -2618,7 +2622,6 @@ describe('SectionEditor configForms write path', () => {
 
   it('retries once through the form with ops rebuilt from a fresh read', async () => {
     const calls: Array<{ ops: readonly SettingsOp[]; revision: number | undefined }> = []
-    let describes = 0
     const form = formDouble({
       mutate: async (ops, expectedRevision) => {
         calls.push({ ops, revision: expectedRevision })
@@ -2629,9 +2632,9 @@ describe('SectionEditor configForms write path', () => {
       // The fresh read carries a third model and a moved revision, so a replay
       // of the panel's stale array would be visibly different from the rebuild.
       describe: async () => {
-        describes += 1
-        const base = namespace({ revision: describes === 1 ? 2 : 5 })
-        if (describes === 1) return { ok: true, value: { namespaces: [base] } }
+        const firstRead = form.mutate.mock.calls.length === 0
+        const base = namespace({ revision: firstRead ? 2 : 5 })
+        if (firstRead) return { ok: true, value: { namespaces: [base] } }
         const providers = base.value.providers as Record<string, { models: unknown[] }>
         providers.provider!.models = [...providers.provider!.models, { id: 'model-c', reasoningEfforts: { off: null }, input: ['text'] }]
         return { ok: true, value: { namespaces: [base] } }
@@ -2643,7 +2646,7 @@ describe('SectionEditor configForms write path', () => {
     await saveFirstModel(view)
 
     expect(form.mutate).toHaveBeenCalledTimes(2)
-    expect(calls[0]?.revision).toBeUndefined()
+    expect(calls[0]?.revision).toBe(2)
     // The rebuilt ops came from the FRESH inventory — the concurrent addition
     // survives instead of being overwritten by the stale array.
     const rebuilt = calls[1]?.ops as SettingsOp[]
@@ -3194,6 +3197,15 @@ describe('SectionEditor compaction policy and subagent default route', () => {
     await settle()
     expect(view.container.textContent).toBe('')
     expect(view.container.querySelector('[data-scope="component-switch-refresh"]')).toBeNull()
+    view.unmount()
+  })
+
+  it('lists every locale the host exposes, including languages added after the original four', async () => {
+    const view = renderEditor({ locales: ['zh', 'en', 'ja', 'es', 'fr', 'de', 'ru', 'pt'] })
+    await settle()
+    const select = view.container.querySelector('select') as HTMLSelectElement
+    expect([...select.options].map(option => option.value)).toEqual(['zh', 'en', 'ja', 'es', 'fr', 'de', 'ru', 'pt'])
+    expect(select.options[3]?.textContent).toBe('es')
     view.unmount()
   })
 

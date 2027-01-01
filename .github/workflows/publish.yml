@@ -144,9 +144,9 @@ jobs:
           # namespace model, which the plugin no longer implements.
           ENTRY_ROOT="$RUN_ROOT/dsh-v0.1.7-alpha.1"
 
-          # Fast path: reuse the actions/cache-built DSH roots when all five
-          # hosts are already built (cache hit). The clone/install/build lines
-          # below remain the authoritative slow path and run only on a miss.
+          # Fast path: reuse the actions/cache-built official root when it is
+          # already built (cache hit). The clone/install/build lines below
+          # remain the authoritative slow path and run only on a miss.
           CACHE_ROOT="${{ runner.temp }}/dsh-roots"
           if [[ -d "$CACHE_ROOT/dsh-v0.1.7-alpha.1/lib" ]]; then
             cp -R "$CACHE_ROOT/dsh-v0.1.7-alpha.1" "$ENTRY_ROOT"
@@ -192,9 +192,91 @@ jobs:
         run: |
           rm -rf "${RUN_ROOT:-$RUNNER_TEMP/dsh-thinking-effort-compat-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}}"
 
+  compatibility-latest:
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+          cache: pnpm
+
+      - name: Install package dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build current package
+        run: pnpm run build
+
+      - name: Cache built latest DSH root
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/dsh-latest-roots
+          key: dsh-root-entry-041-${{ runner.os }}-${{ hashFiles('.github/workflows/publish.yml') }}
+
+      - name: Install into the latest official DSH host
+        run: |
+          set -Eeuo pipefail
+
+          RUN_ROOT="$RUNNER_TEMP/dsh-thinking-effort-latest-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          export RUN_ROOT
+
+          cleanup() {
+            rm -rf "$RUN_ROOT"
+          }
+          trap cleanup EXIT INT TERM
+
+          mkdir -p "$RUN_ROOT" "$RUN_ROOT/homes"
+          LATEST_ROOT="$RUN_ROOT/dsh-v0.4.1-alpha.1"
+          CACHE_ROOT="${{ runner.temp }}/dsh-latest-roots"
+          if [[ -d "$CACHE_ROOT/dsh-v0.4.1-alpha.1/lib" ]]; then
+            cp -R "$CACHE_ROOT/dsh-v0.4.1-alpha.1" "$LATEST_ROOT"
+          else
+            git clone --depth 1 --branch dsh-v0.4.1-alpha.1 https://github.com/deepseek-ai/deepseek-harness.git "$LATEST_ROOT"
+            (cd "$LATEST_ROOT" && pnpm install --frozen-lockfile && pnpm run build)
+            mkdir -p "$CACHE_ROOT"
+            cp -R "$LATEST_ROOT" "$CACHE_ROOT/dsh-v0.4.1-alpha.1"
+          fi
+          (cd "$LATEST_ROOT" && pnpm rebuild --pending fs-ext)
+
+          test "$(node -p "require('$LATEST_ROOT/package.json').version")" = "0.4.1-alpha.1"
+          pnpm pack --skip-manifest-obfuscation --json --pack-destination "$RUN_ROOT" > "$RUN_ROOT/pack.json"
+          tarball_name="$(node -e "console.log(require('path').basename(JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).filename))" "$RUN_ROOT/pack.json")"
+          TARBALL="$RUN_ROOT/$tarball_name"
+          test -f "$TARBALL"
+
+          LATEST_HOME="$RUN_ROOT/homes/latest"
+          mkdir -p "$LATEST_HOME"
+          (cd "$LATEST_ROOT" && DSH_HOME="$LATEST_HOME" pnpm dsh plugin --profile compat add "$TARBALL")
+          (cd "$LATEST_ROOT" && DSH_HOME="$LATEST_HOME" pnpm dsh --profile compat --dump-default-config) > "$RUN_ROOT/latest.yml"
+
+          for id in thinking-effort thinking-effort-settings thinking-effort-opencode thinking-effort-compaction thinking-effort-subagent thinking-effort-migration thinking-effort-composer; do
+            grep -q "id: $id" "$RUN_ROOT/latest.yml"
+          done
+          if grep -q "name: dsh-thinking-effort" "$RUN_ROOT/latest.yml"; then
+            echo "legacy plugin name leaked into the latest DSH composition" >&2
+            exit 1
+          fi
+          installed_version="$(node -p "require('$LATEST_HOME/profiles/compat/node_modules/@hytime/dsh-thinking-effort/package.json').version")"
+          if [ "$installed_version" != "$(node -p "require('./package.json').version")" ]; then
+            echo "latest DSH installed plugin version $installed_version does not match package version" >&2
+            exit 1
+          fi
+
+      - name: Cleanup latest temporary resources
+        if: ${{ always() }}
+        run: |
+          rm -rf "${RUN_ROOT:-$RUNNER_TEMP/dsh-thinking-effort-latest-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}}"
+
   publish:
-    needs: [quality, compatibility]
-    if: ${{ needs.quality.result == 'success' && needs.compatibility.result == 'success' }}
+    needs: [quality, compatibility, compatibility-latest]
+    if: ${{ needs.quality.result == 'success' && needs.compatibility.result == 'success' && needs.compatibility-latest.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

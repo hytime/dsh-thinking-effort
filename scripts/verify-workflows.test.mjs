@@ -633,7 +633,34 @@ git merge-base --is-ancestor "$GITHUB_SHA" origin/main
   assert.ok(Array.isArray(compatibility.steps), 'compatibility job must define steps');
   assertCompatibilityCleanupStructure(compatibility);
   assert.deepEqual(compatibility.needs, 'quality', 'compatibility must need quality');
-  assert.deepEqual(publish.needs, ['quality', 'compatibility'], 'publish must need quality and compatibility');
+  assert.deepEqual(publish.needs, ['quality', 'compatibility', 'compatibility-latest'], 'publish must need quality and both compatibility hosts');
+  const compatibilityLatest = workflow.jobs['compatibility-latest'];
+  assert.ok(compatibilityLatest && typeof compatibilityLatest === 'object', 'publish workflow must define jobs.compatibility-latest');
+  assert.deepEqual(compatibilityLatest.needs, 'quality', 'compatibility-latest must need quality');
+  assert.equal(
+    compatibilityLatest.steps.find((step) => step.uses === 'actions/setup-node@v4')?.with?.['node-version'],
+    '24.x',
+    'compatibility-latest must use Node 24.x, as DSH 0.4.x requires',
+  );
+  const latestBuild = compatibilityLatest.steps.find(
+    (step) => step.name === 'Install into the latest official DSH host',
+  );
+  assert.ok(latestBuild && typeof latestBuild.run === 'string', 'compatibility-latest must install the package into the latest official DSH host');
+  for (const required of [
+    'dsh-v0.4.1-alpha.1',
+    'pnpm install --frozen-lockfile',
+    'pnpm run build',
+    'pnpm rebuild --pending fs-ext',
+    'pnpm dsh plugin --profile compat add "$TARBALL"',
+    'pnpm dsh --profile compat --dump-default-config',
+    'thinking-effort-composer',
+    'name: dsh-thinking-effort',
+    '--skip-manifest-obfuscation',
+    'trap cleanup EXIT INT TERM',
+    'rm -rf "$RUN_ROOT"',
+  ]) {
+    assert.ok(latestBuild.run.includes(required), `compatibility-latest must include ${required}`);
+  }
   assert.equal(publish.permissions?.contents, 'read', 'publish contents permission must be read');
   assert.equal(publish.permissions?.['id-token'], 'write', 'publish must have OIDC id-token write permission');
   assert.equal(publish.concurrency?.group, 'npm-publish-${{ github.ref_name }}');

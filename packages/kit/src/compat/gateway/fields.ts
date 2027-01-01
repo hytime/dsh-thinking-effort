@@ -17,12 +17,37 @@ export type GatewayProtocol =
   | 'openai-codex-responses'
   | 'anthropic-messages'
   | 'bedrock-converse-stream'
+  | 'mistral-conversations'
+  | 'google-generative-ai'
+  | 'google-vertex'
 
 const COMPLETIONS: readonly GatewayProtocol[] = ['openai-completions']
 const RESPONSES: readonly GatewayProtocol[] = ['openai-responses', 'azure-openai-responses', 'openai-codex-responses']
 const COMPLETIONS_AND_RESPONSES: readonly GatewayProtocol[] = [...COMPLETIONS, ...RESPONSES]
-const STRICT_MODE_PROTOCOLS: readonly GatewayProtocol[] = [...COMPLETIONS_AND_RESPONSES, 'bedrock-converse-stream']
+const GOOGLE: readonly GatewayProtocol[] = ['google-generative-ai', 'google-vertex']
+const STRICT_MODE_PROTOCOLS: readonly GatewayProtocol[] = [
+  ...COMPLETIONS_AND_RESPONSES,
+  'anthropic-messages',
+  'bedrock-converse-stream',
+  'mistral-conversations',
+  ...GOOGLE,
+]
 const LONG_CACHE_PROTOCOLS: readonly GatewayProtocol[] = [...COMPLETIONS_AND_RESPONSES, 'anthropic-messages']
+
+/**
+ * Every route protocol DSH 0.4.1's compat gates know. A known protocol that
+ * offers none of our mapped fields must hide all of them; an entirely unknown
+ * non-empty protocol is treated the same way so a newer wire protocol cannot
+ * make the editor offer fields the host will reject.
+ */
+const KNOWN_PROTOCOLS: ReadonlySet<string> = new Set<GatewayProtocol>([
+  ...COMPLETIONS,
+  ...RESPONSES,
+  'anthropic-messages',
+  'bedrock-converse-stream',
+  'mistral-conversations',
+  ...GOOGLE,
+])
 
 export interface GatewayCompatGroup {
   readonly id: GatewayCompatGroupId
@@ -125,9 +150,11 @@ export type GatewayCompatFieldKey = keyof typeof GATEWAY_COMPAT_FIELDS
 export const GATEWAY_COMPAT_FIELD_KEYS = Object.keys(GATEWAY_COMPAT_FIELDS) as GatewayCompatFieldKey[]
 
 /**
- * Return the gateway compat fields offered by a route's `api` protocol. An
- * unknown or missing api offers every registered field, so routes that do not
- * declare a protocol keep the previous full-field compatibility behavior.
+ * Return the gateway compat fields offered by a route's `api` protocol. A
+ * missing api offers every registered field, so routes that omit a protocol
+ * keep the previous full-field compatibility behavior. A known protocol
+ * offers only its mapped fields, and an unrecognized protocol offers none:
+ * showing unsupported fields would make the host reject the whole write.
  * Handles api values that are a string, an object (e.g. the provider profile),
  * or undefined.
  */
@@ -135,10 +162,11 @@ export function fieldsForApi(api: unknown): readonly GatewayCompatFieldKey[] {
   const rawProtocol = typeof api === 'string' && api.length > 0 ? api : record(api)?.api
   const protocol = typeof rawProtocol === 'string' && rawProtocol.length > 0 ? rawProtocol : undefined
   if (protocol === undefined) return GATEWAY_COMPAT_FIELD_KEYS
+  if (!KNOWN_PROTOCOLS.has(protocol)) return []
   const offered = GATEWAY_COMPAT_FIELD_KEYS.filter((key) => (
     GATEWAY_COMPAT_FIELDS[key].protocols.some((candidate) => candidate === protocol)
   ))
-  return offered.length > 0 ? offered : GATEWAY_COMPAT_FIELD_KEYS
+  return offered
 }
 
 function record(value: unknown): Record<string, unknown> | undefined {

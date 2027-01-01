@@ -37,13 +37,13 @@ ls "${DSH_HOME:-$HOME/.dsh}/profiles"
 
 发布包使用 `lib/index.js` 作为 Host 入口，使用 `lib/client.js` 作为 Client 入口。从 TypeScript 或 locale 源码开发时，启动 DSH 或打包前必须先运行 `pnpm run build`。
 
-当前 DSH 没有公开的 semver metadata 契约，因此运行时能力探测是权威来源。只有显式 metadata 或测试输入提供时才使用可选版本；未知合法版本仍按实际能力运行。插件同时支持新版 `remote.settings` 和旧版 `connection.api.settings`。
+当前 DSH 没有公开的 semver metadata 契约，因此运行时能力探测是权威来源。只有显式 metadata 或测试输入提供时才使用可选版本；未知合法版本仍按实际能力运行。受支持宿主（`>=0.1.7-alpha.1`，验证至 `0.4.1-alpha.1`）通过新版 `remote.settings` 使用 entry-config 模型；旧版 `connection.api.settings` 回退仍为旧 profile 保留且可选。
 
 ### DSH Runtime、Gateway Protocol 与 Settings 模型兼容边界
 
 这几类兼容彼此独立：
 
-- **DSH Runtime：** Settings 传输在新版 DSH 中使用 `remote.settings`，在旧版 DSH 中使用 `connection.api.settings`。插件按运行时实际能力进行探测，旧版回退路径保持可选。
+- **DSH Runtime：** 受支持宿主通过 `remote.settings` 使用 entry-config Settings 模型。客户端仍会探测旧版 `connection.api.settings` 并为旧 profile 保留可选回退，但 namespace Settings 模型已不再是受支持的宿主。
 - **Gateway Protocol：** DSH schema 提供时，插件使用官方 `llm-pi-ai.compat` 字段。安装并启用可选的 `dsh-llm-openai-completions` transport 后，插件可以接管符合条件的自定义 OpenAI 兼容思考模型供应商。
 - **Settings 模型：** DSH 从各 Loader 条目自身的 `Config` schema 派生设置表单（`entry-config`），设置文档保存在当前 profile 的 `cordis.patch.yml`。本插件的分区由 Loader 条目 ID `thinking-effort` 定位，这也是插件唯一支持的设置模型：`0.1.7-alpha.1` 是它可安装的最旧宿主。
 
@@ -51,9 +51,9 @@ version-map 按以下规则判断网关能力：
 
 | DSH 范围 | Gateway compat 字段 | Takeover transport |
 | --- | --- | --- |
-| `0.1.7-alpha.1` 至 `<0.4.2-0` | schema 暴露时支持全部 18 个字段 | 可选 |
+| `0.1.7-alpha.1` 至 `<0.4.2-0` | schema 与路由协议暴露时支持这 18 个已映射字段；较新 DSH 还提供本子集之外的字段 | 可选 |
 
-从 DSH `0.1.0-rc.8` 起，后续支持范围均以运行时 schema 暴露为准。
+从 DSH `0.1.7-alpha.1` 起，受支持范围均以运行时 schema 暴露为准。
 运行时 schema 没有暴露的字段不会在界面中显示。可选 transport 未安装或未启用时，不会执行 takeover。
 
 ## OpenCode 会话 Header
@@ -206,10 +206,11 @@ dsh-thinking-effort:
 | --- | --- |
 | `openai-completions` | 除 `supportsMaxOutputTokens` 之外的全部字段 |
 | `openai-responses`、`azure-openai-responses`、`openai-codex-responses` | `supportsDeveloperRole`、`supportsStrictMode`、`supportsLongCacheRetention`、`supportsMaxOutputTokens` |
-| `anthropic-messages` | `supportsLongCacheRetention` |
+| `anthropic-messages` | `supportsStrictMode`、`supportsLongCacheRetention` |
 | `bedrock-converse-stream` | `supportsStrictMode` |
+| `google-generative-ai`、`google-vertex`、`mistral-conversations` | `supportsStrictMode` |
 
-对于已识别的协议，列表之外的字段不会显示，也不会写入。如果路由没有可识别的 `api`，最终仍以运行时 schema 和 DSH 校验为准。
+对于已识别的协议，列表之外的字段不会显示，也不会写入。已识别协议若没有任何匹配字段，或 `api` 为非空但未知的协议，会隐藏全部字段；只有缺少 `api` 时保留旧的全字段回退，此时最终以运行时 schema 和 DSH 校验为准。
 
 catalog 模型和 `models[]` 模型都支持编辑 compat：前者使用 `modelOverrides.<model>.compat`，后者使用 `models[].compat`。
 
@@ -263,7 +264,7 @@ dsh plugin --profile <profile> add @hytime/dsh-thinking-effort
 安装指定版本：
 
 ```bash
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.6
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
 ```
 
 官方 CLI 会自动完成以下工作：
@@ -293,7 +294,7 @@ dsh plugin --profile <profile> update @hytime/dsh-thinking-effort
 升级到指定版本：
 
 ```bash
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.6
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
 ```
 
 升级后重新执行验证步骤。宿主侧代码需要重启 DSH；浏览器侧代码需要刷新 Web 页面。
@@ -313,7 +314,7 @@ github:hytime/dsh-thinking-effort
 
 ```bash
 dsh plugin --profile <profile> remove dsh-thinking-effort
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.6
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
 ```
 
 ### 3.2 旧依赖已被移除，但旧 bundle 残留
@@ -342,7 +343,7 @@ grep -n "dsh-thinking-effort" \
 ```bash
 dsh plugin --profile <profile> add github:hytime/dsh-thinking-effort#<old-commit>
 dsh plugin --profile <profile> remove dsh-thinking-effort
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.6
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
 ```
 
 这一步的目的不是继续使用旧插件，而是让官方 CLI 识别旧依赖并自动删除残留 bundle。不要手工把旧包名重新写入新的 bundle 列表。
@@ -430,14 +431,14 @@ curl -s http://127.0.0.1:3080/ \
 
 ## 5. 功能验证
 
-1. **语言选择：** 在 DSH `0.1.2-alpha.1` 及更高版本中，设置页顶部可以选择中文、English、日本語和한국어。旧版只支持固定内置 locale ID 时仍只能选择中文和 English。默认优先使用 DSH 已保存的语言，其次使用浏览器语言，最后回退 English。
-2. **宿主自动补齐：** 「自动补齐默认档位」默认开启；手工声明模型缺少 `reasoningEfforts` 时，设置中应出现 `off: null / high: high / max: max`。关闭后不再自动写入，已有档位保留；重新开启应立即补一次。
+1. **语言选择：** 设置页顶部语言选择器会列出宿主快照暴露的全部语言；DSH 0.4.1 除中文、English、日本語和한국어外还包含 `es`、`fr`、`de`、`ru`、`pt`。没有语言列表的旧宿主回退到这 4 种语言。默认优先使用 DSH 已保存的语言，其次使用浏览器语言，最后回退 English。
+2. **宿主自动补齐：** 「自动补齐默认档位」默认开启；手工声明模型缺少 `reasoningEfforts` 时，设置中应出现 `off: null / high: high / max: max`。在 DSH 0.4.x 上补齐会先询问运行中的 LLM 注册表：已能从目录解析出推理档位的模型保持继承，目录查询失败的条目（例如被 pi-ai 1.12 删除的模型）会跳过，避免整批写入被拒绝。关闭后不再自动写入，已有档位保留；重新开启应立即补一次。
 3. **设置页：** Web 界面 → 设置 → 「模型能力与档位」，或打开 **插件 → @hytime/dsh-thinking-effort → 设置**。两处显示同一编辑器，包含顶部语言选择器、「自动补齐默认档位」开关、「子 agent 默认档位」卡片、「一键设置」、模型搜索、供应商/模型列表、输入能力/上下文标识和单模型设置按钮，可以编辑模型档位和线上值。
 4. **子 agent 思考强度：** 设置页配置后，`subagentEffort` 出现在本插件自己的设置分区（Loader 条目 `thinking-effort`），配置的档位会应用到子 agent 请求并覆盖子 agent 从父会话继承来的档位；未配置、或自定义线上值无法在子 agent 的模型上解析时，请求保持原样。
 5. **未设置默认值：** 插件不会自动选择 `off`、`high` 或 `max`；请求保持原样，子 agent 继续继承父会话的档位。
-6. **Composer：** 开启插件的 **Composer 思考强度滑块** 组件行，且 Web 运行时提供 `modelDirectories` 服务、原生模型菜单暴露 options/pane 子槽时，会在菜单内增加一个与原生同名的「推理等级」滑块入口。
+6. **Composer：** 同时开启插件的 **Composer 思考强度滑块** 组件行和根组件行，且 Web 运行时提供 `modelDirectories` 服务、原生模型菜单暴露 options/pane 子槽时，会在菜单内增加一个与原生同名的「推理等级」滑块入口。DSH 把包级唯一浏览器 bundle 挂到根行，关闭根行也会卸载滑块。
 
-回到 Composer 并打开原生模型选择器。开启插件的 **Composer 思考强度滑块** 组件行，且 Web 运行时提供 `modelDirectories` 服务、菜单同时暴露 `conversation.input.model.options` 与 `conversation.input.model.pane` 时，插件会在该菜单内注册自有的「推理等级」滑块入口与面板，并隐藏、禁用同一菜单里原生的「推理等级」行，只保留一个可见且可用键盘到达的推理控件。原生选择器仍是唯一的模型入口；模型选择、Agent Team 以及其他插件的菜单选项都保留在原生菜单中。点击插件的「推理等级」行后打开插件自有面板，只列出当前精确 `provider/model` 在宿主侧解析后的 `reasoning.efforts`。模型未声明 `defaultEffort` 时，滑块最左侧提供「默认」位置，选中会提交不带覆盖值的选择并显示「跟随模型默认」，因此面板既保持单一键盘焦点，也能恢复模型默认。原生菜单负责锁定状态、失焦关闭与焦点恢复，控件使用宿主 `--dsw-*` token，自动跟随当前浅色或深色主题。关闭该插件组件行会移除插件入口与面板并恢复原生「推理等级」行；DSH 没有提供让插件隐藏原生行的公共接口，这里使用绑定原生菜单 DOM 布局的限定作用域 DOM/CSS 适配。
+回到 Composer 并打开原生模型选择器。同时开启插件的 **Composer 思考强度滑块** 组件行和根组件行，且 Web 运行时提供 `modelDirectories` 服务、菜单同时暴露 `conversation.input.model.options` 与 `conversation.input.model.pane` 时，插件会在该菜单内注册自有的「推理等级」滑块入口与面板，并隐藏、禁用同一菜单里原生的「推理等级」行，只保留一个可见且可用键盘到达的推理控件。原生选择器仍是唯一的模型入口；模型选择、Agent Team 以及其他插件的菜单选项都保留在原生菜单中。点击插件的「推理等级」行后打开插件自有面板，只列出当前精确 `provider/model` 在宿主侧解析后的 `reasoning.efforts`。模型未声明 `defaultEffort` 时，滑块最左侧提供「默认」位置，选中会提交不带覆盖值的选择并显示「跟随模型默认」，因此面板既保持单一键盘焦点，也能恢复模型默认。与原生菜单一致，滑块对 `deepseek-account` 和 `deepseek-official` 路由隐藏 `Off`，除非 `Off` 本身是模型默认档位；当前档位未知时最左侧保留显示原始值的未知位置，使滑块、活动刻度和标签保持一致。原生菜单负责锁定状态、失焦关闭与焦点恢复，控件使用宿主 `--dsw-*` token，自动跟随当前浅色或深色主题。关闭该插件组件行会移除插件入口与面板并恢复原生「推理等级」行；DSH 没有提供让插件隐藏原生行的公共接口，这里使用绑定原生菜单 DOM 布局的限定作用域 DOM/CSS 适配。
 
 滑块贡献是可选能力。`modelDirectories` 服务不可用，或原生菜单缺少 options/pane 子槽时都不会注册；缺少 pane 子槽的旧版 DSH 不会显示插件滑块。原生模型选择器不受影响；设置页仍通过探测到的新版或旧版 Settings 传输正常工作，插件不修改 DSH Composer 包。
 

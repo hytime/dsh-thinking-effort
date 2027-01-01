@@ -21,8 +21,11 @@
  *   whether it happens to resolve on one machine.
  *
  * So the shapes crossing this seam are declared locally, minimally, and validated
- * with `isUnknownRecord` before any member is read. `toolPairingBalancedBefore`
- * is likewise re-implemented here (see {@link balanceCuts}) instead of imported.
+ * with `isUnknownRecord` before any member is read. `toolPairingBalancedBefore` /
+ * `toolPairingBalancedAfter` are likewise re-implemented here (see {@link balanceCuts})
+ * instead of imported, and the range selection mirrors the official
+ * `selectCompactableRange` including its answered-history and unread-tool-result
+ * endpoint rules.
  *
  * A model-facing `compact_context` tool is deliberately NOT part of this
  * release. `defineTool` lives in `@deepseek-ai/dsh-tools`, which is not a
@@ -62,7 +65,7 @@ export interface TokenMeasurement {
 
 /** `ctx.tokenMeter` as this module uses it. */
 export interface TokenMeterLike {
-  measure(session: unknown): TokenMeasurement
+  measure(session: unknown, requestHeader?: unknown): TokenMeasurement
 }
 
 /** `ctx.compaction` / the preset-scoped backend, reduced to the one method used. */
@@ -93,6 +96,8 @@ interface CompactionTarget {
   readonly session: Record<string, unknown>
   readonly backend: CompactionBackend
   readonly meter: TokenMeterLike
+  /** The request envelope the step is priced under (the switched header on a route change). */
+  readonly requestHeader: Record<string, unknown>
   readonly threshold: number
   readonly retainBudget: number
 }
@@ -183,29 +188,76 @@ function backendOf(ctx: HostContext, agent: Record<string, unknown>): Compaction
   return undefined
 }
 
-/** The `config` of the session's latest routed request, when one was logged. */
-function requestConfigOf(session: Record<string, unknown>): Record<string, unknown> | undefined {
+/** The session's latest durable request envelope, when one was logged. */
+function requestHeaderOf(session: Record<string, unknown>): Record<string, unknown> | undefined {
   const requestHeader = session.requestHeader
   if (typeof requestHeader !== 'function') return undefined
   const header = Reflect.apply(requestHeader, session, [])
-  if (!isUnknownRecord(header)) return undefined
-  return isUnknownRecord(header.config) ? header.config : undefined
+  return isUnknownRecord(header) ? header : undefined
+}
+
+/** The latest routed header and its complete provider/model pair. */
+function routedHeaderOf(
+  session: Record<string, unknown>,
+): { readonly header: Record<string, unknown>; readonly route: Route } | undefined {
+  const header = requestHeaderOf(session)
+  if (header === undefined) return undefined
+  const config = isUnknownRecord(header.config) ? header.config : undefined
+  const provider = nonEmptyString(config?.provider)
+  const model = nonEmptyString(config?.model)
+  return provider === undefined || model === undefined ? undefined : { header, route: { provider, model } }
+}
+
+/** The step's selected route, when the payload names a complete one. */
+function selectionOf(value: unknown): { readonly provider: string; readonly model: string; readonly reasoningEffort?: string } | undefined {
+  if (!isUnknownRecord(value)) return undefined
+  const provider = nonEmptyString(value.provider)
+  const model = nonEmptyString(value.model)
+  if (provider === undefined || model === undefined) return undefined
+  const reasoningEffort = nonEmptyString(value.reasoningEffort)
+  return reasoningEffort === undefined ? { provider, model } : { provider, model, reasoningEffort }
 }
 
 /**
- * The route the policy is priced against.
- *
- * The logged request header wins because it is what the provider actually
- * charges; `agent.options` only supplies the fallback for a session that has not
- * made its first request yet. Empty strings count as absent, matching the
- * official backend's "unrouted" spelling.
+ * The header a step on a newly selected route requests under, mirroring the
+ * official `switchedHeader`: the previous reasoning effort never carries over,
+ * and a previous output cap carries over only when the caller set it.
  */
-function routeOf(session: Record<string, unknown>, options: unknown): Route | undefined {
-  const config = requestConfigOf(session)
-  const optionRecord = isUnknownRecord(options) ? options : undefined
-  const provider = nonEmptyString(config?.provider) ?? nonEmptyString(optionRecord?.provider)
-  const model = nonEmptyString(config?.model) ?? nonEmptyString(optionRecord?.model)
-  return provider === undefined || model === undefined ? undefined : { provider, model }
+function switchedHeader(previous: Record<string, unknown>, selection: { readonly provider: string; readonly model: string; readonly reasoningEffort?: string }): Record<string, unknown> {
+  const previousConfig = isUnknownRecord(previous.config) ? previous.config : {}
+  const config: Record<string, unknown> = { ...previousConfig, provider: selection.provider, model: selection.model }
+  if (selection.reasoningEffort === undefined) delete config.reasoningEffort
+  else config.reasoningEffort = selection.reasoningEffort
+  const adapterDefaults = isUnknownRecord(previous.adapterDefaults) ? previous.adapterDefaults : undefined
+  if (adapterDefaults?.maxTokens === true) delete config.maxTokens
+  const header: Record<string, unknown> = { ...previous, config }
+  delete header.adapterDefaults
+  return header
+}
+
+/**
+ * The route and request envelope that price this step.
+ *
+ * The payload's `modelSelection` is the route the step will request, so when it
+ * differs from the session's latest routed request header it becomes the pricing
+ * route (the official backend does the same before committing the step). A
+ * session that has not recorded a complete request header has no routed route to
+ * price against: the official step-pressure path compacts nothing on that first
+ * step, and `agent.options` must not stand in for a route the session has never
+ * requested (a subagent's first step would otherwise compact against its
+ * configured route before the session routed anything).
+ */
+function stepRouteOf(session: Record<string, unknown>, modelSelection: unknown): { readonly route: Route; readonly header: Record<string, unknown> } | undefined {
+  const routed = routedHeaderOf(session)
+  if (routed === undefined) return undefined
+  const selection = selectionOf(modelSelection)
+  if (selection !== undefined && (selection.provider !== routed.route.provider || selection.model !== routed.route.model)) {
+    return {
+      route: { provider: selection.provider, model: selection.model },
+      header: switchedHeader(routed.header, selection),
+    }
+  }
+  return { route: routed.route, header: routed.header }
 }
 
 /** The routed adapter's declared combined capacity, or `undefined` when it declares none. */
@@ -223,8 +275,8 @@ async function contextWindowOf(
 }
 
 /** One measurement, narrowed to the shape {@link selectCompactableRange} relies on. */
-function measurementOf(meter: TokenMeterLike, session: Record<string, unknown>): TokenMeasurement | undefined {
-  const measured: unknown = meter.measure(session)
+function measurementOf(meter: TokenMeterLike, session: Record<string, unknown>, requestHeader?: Record<string, unknown>): TokenMeasurement | undefined {
+  const measured: unknown = requestHeader === undefined ? meter.measure(session) : meter.measure(session, requestHeader)
   if (!isUnknownRecord(measured) || !Array.isArray(measured.nodes)) return undefined
   const nodes: TokenSurfaceNode[] = []
   for (const node of measured.nodes) {
@@ -243,6 +295,7 @@ function measurementOf(meter: TokenMeterLike, session: Record<string, unknown>):
 async function targetOf(
   ctx: HostContext,
   agent: Record<string, unknown>,
+  modelSelection: unknown,
   signal: AbortSignal | undefined,
   policy: CompactionPolicySettings,
 ): Promise<CompactionTarget | undefined> {
@@ -252,28 +305,55 @@ async function targetOf(
   if (backend === undefined) return undefined
   const meter = meterOf(ctx)
   if (meter === undefined) return undefined
-  const route = routeOf(session, agent.options)
-  if (route === undefined) return undefined
+  const stepRoute = stepRouteOf(session, modelSelection)
+  if (stepRoute === undefined) return undefined
   const llm = llmOf(ctx)
   if (llm === undefined) return undefined
-  const contextWindow = await contextWindowOf(llm, route, signal)
+  const contextWindow = await contextWindowOf(llm, stepRoute.route, signal)
   if (contextWindow === undefined) return undefined
-  const ratios = policyForModel(policy, route.provider, route.model)
+  const ratios = policyForModel(policy, stepRoute.route.provider, stepRoute.route.model)
   return {
     session,
     backend,
     meter,
+    requestHeader: stepRoute.header,
     threshold: thresholdTokens(contextWindow, ratios.thresholdRatio),
     retainBudget: retainTokens(contextWindow, ratios.retainRatio),
   }
 }
 
-/** The `system/message` event holding surface node 0, when the surface starts with one. */
-function hasSystemHead(session: Record<string, unknown>, seq: unknown): boolean {
+/** The log events behind the surface nodes, in positional order. */
+function surfaceEventsOf(session: Record<string, unknown>, seqs: readonly unknown[]): readonly unknown[] {
   const eventAt = session.eventAt
-  if (typeof eventAt !== 'function') return false
-  const head = Reflect.apply(eventAt, session, [seq])
-  return isUnknownRecord(head) && head.type === 'system/message'
+  if (typeof eventAt !== 'function') {
+    throw new Error('compaction: session.eventAt is unavailable, cannot verify tool-pairing balance')
+  }
+  return seqs.map(seq => Reflect.apply(eventAt, session, [seq]))
+}
+
+/**
+ * Whether the event is an assistant message the model request carries.
+ *
+ * A step that stops at its output cap before any content leaves an assistant
+ * event the request omits; that message answers no input and reads no tool
+ * result. Older hosts expose no `deriveEventMessage`, so the fallback inspects
+ * the recorded content and treats an unknown shape as a reply.
+ */
+function isAssistantReply(session: Record<string, unknown>, event: unknown): boolean {
+  if (!isUnknownRecord(event) || event.type !== 'assistant/message') return false
+  const derive = session.deriveEventMessage
+  if (typeof derive === 'function') return Reflect.apply(derive, session, [event]) !== null
+  if (isUnknownRecord(event.data) && isUnknownRecord(event.data.message) && Array.isArray(event.data.message.content)) {
+    return event.data.message.content.length > 0
+  }
+  return true
+}
+
+/** Whether the event is a user message holding a compaction checkpoint. */
+function isCheckpointNode(event: unknown): boolean {
+  if (!isUnknownRecord(event) || event.type !== 'user/message' || !isUnknownRecord(event.data)) return false
+  const source = event.data.source
+  return isUnknownRecord(source) && source.kind === 'compact-checkpoint'
 }
 
 /** How one surface event moves the in-progress tool-call count. */
@@ -304,19 +384,14 @@ function toolCallDelta(event: unknown): number {
  * the surface is corrupt; the caller treats that as a failed selection instead of
  * cutting an unsafe range.
  *
- * @param session - session supplying the log behind the current surface.
- * @param seqs - surface node seqs in positional order.
- * @returns one balance flag per cut, length `seqs.length + 1`.
+ * @param events - surface events in positional order.
+ * @returns one balance flag per cut, length `events.length + 1`.
  */
-function balanceCuts(session: Record<string, unknown>, seqs: readonly unknown[]): readonly boolean[] {
-  const eventAt = session.eventAt
-  if (typeof eventAt !== 'function') {
-    throw new Error('compaction: session.eventAt is unavailable, cannot verify tool-pairing balance')
-  }
+function balanceCuts(events: readonly unknown[]): readonly boolean[] {
   const cuts: boolean[] = [true]
   let inProgress = 0
-  for (const seq of seqs) {
-    inProgress += toolCallDelta(Reflect.apply(eventAt, session, [seq]))
+  for (const event of events) {
+    inProgress += toolCallDelta(event)
     if (inProgress < 0) {
       throw new Error('compaction: tool/result without an open tool call; the session surface is corrupt')
     }
@@ -326,24 +401,54 @@ function balanceCuts(session: Record<string, unknown>, seqs: readonly unknown[])
 }
 
 /**
+ * Index of the assistant message whose tool results no later assistant message
+ * has read, or `undefined` when the surface does not end in such a step. A step
+ * with a tool call still lacking its result does not count.
+ */
+function unreadStepIndex(
+  session: Record<string, unknown>,
+  events: readonly unknown[],
+  balancedAfter: (index: number) => boolean,
+): number | undefined {
+  let assistantIdx = -1
+  let resultIdx = -1
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index]
+    if (assistantIdx < 0 && isAssistantReply(session, event)) assistantIdx = index
+    if (resultIdx < 0 && isUnknownRecord(event) && event.type === 'tool/result') resultIdx = index
+    if (assistantIdx >= 0 && resultIdx >= 0) break
+  }
+  if (assistantIdx < 0 || resultIdx < assistantIdx) return undefined
+  return balancedAfter(resultIdx) ? assistantIdx : undefined
+}
+
+/**
  * Select the inclusive surface span one compaction may replace.
  *
  * The algorithm is `selectCompactableRange` from `dsh-compaction-basic`, copied
  * rather than imported because that package's export map exposes only its root
- * and this function is not re-exported. It keeps the newest surface tail whose
- * price reaches `retainBudget` verbatim, then walks the cut backwards until it no
- * longer splits an assistant tool call from its result. `system/message` at node 0
- * is never compacted, matching the official backend.
+ * and this function is not re-exported. It resolves the answered history: the
+ * newest surface tail is kept verbatim until its price reaches `retainBudget`,
+ * and with `keepUnread` the trailing assistant message whose tool results no
+ * later assistant message has read — and those results — stay behind the range
+ * even when they exceed the budget. The endpoint then walks backwards until the
+ * node before the cut is an answered history node (an assistant reply, a tool
+ * result, or the node a step answered) and the cut is tool-pairing balanced;
+ * a compaction checkpoint there holds nothing a new summary could add to, so it
+ * stays behind the range too. `system/message` at node 0 is never compacted,
+ * matching the official backend.
  *
  * @param session - session supplying the authoritative surface and its events.
  * @param measurement - priced surface from the conversation meter.
  * @param retainBudget - minimum recent-tail tokens kept verbatim.
+ * @param keepUnread - whether tool results no assistant message has followed stay behind the range.
  * @returns the inclusive positional seq range, or `null` when nothing is safe.
  */
 function selectCompactableRange(
   session: Record<string, unknown>,
   measurement: TokenMeasurement,
   retainBudget: number,
+  keepUnread: boolean,
 ): { readonly start: unknown; readonly end: unknown } | null {
   const nodes = measurement.nodes
   if (nodes.length === 0) return null
@@ -353,19 +458,28 @@ function selectCompactableRange(
   if (seqs.length !== nodes.length || nodes.some((node, index) => node.seq !== seqs[index])) {
     throw new Error('compaction: token-meter surface does not match the current session surface')
   }
-  const firstIdx = hasSystemHead(session, seqs[0]) ? 1 : 0
-  const cuts = balanceCuts(session, seqs)
+  const events = surfaceEventsOf(session, seqs)
+  const firstIdx = isUnknownRecord(events[0]) && events[0].type === 'system/message' ? 1 : 0
+  const cuts = balanceCuts(events)
+  const balancedAfter = (index: number): boolean => cuts[index + 1] === true
+  const unreadIdx = keepUnread ? unreadStepIndex(session, events, balancedAfter) : undefined
 
-  let accumulated = 0
   let keepFromIdx = nodes.length
-  for (let index = nodes.length - 1; index >= 0; index -= 1) {
-    accumulated += nodes[index].tokens
-    keepFromIdx = index
-    if (accumulated >= retainBudget) break
+  let retained = 0
+  while (keepFromIdx > firstIdx && (keepFromIdx > (unreadIdx ?? nodes.length) || retained < retainBudget)) {
+    keepFromIdx -= 1
+    retained += nodes[keepFromIdx].tokens
   }
-  if (keepFromIdx <= firstIdx) return null
-
-  while (keepFromIdx > firstIdx && cuts[keepFromIdx] !== true) keepFromIdx -= 1
+  while (keepFromIdx > firstIdx) {
+    const event = events[keepFromIdx - 1]
+    // The unread step's assistant message has answered the node before it, whatever its
+    // type. A checkpoint there holds nothing a new summary could add to.
+    const answered = isAssistantReply(session, event)
+      || (isUnknownRecord(event) && event.type === 'tool/result')
+      || (keepFromIdx === unreadIdx && !isCheckpointNode(event))
+    if (answered && balancedAfter(keepFromIdx - 1)) break
+    keepFromIdx -= 1
+  }
   if (keepFromIdx <= firstIdx) return null
 
   return { start: seqs[firstIdx], end: seqs[keepFromIdx - 1] }
@@ -388,6 +502,9 @@ function selectCompactableRange(
  * measurement is unusable.
  * @throws when the surface and the measurement disagree, which means a caller
  * measured a different surface generation and must not cut anything.
+ *
+ * Trailing tool results no assistant message has answered stay behind the range,
+ * matching the official manual compaction's `keepUnread` semantics.
  */
 export async function compactSessionRegion(
   deps: CompactionRegionDeps,
@@ -398,7 +515,7 @@ export async function compactSessionRegion(
   if (!isUnknownRecord(agent) || !isUnknownRecord(agent.session)) return null
   const measurement = measurementOf(deps.meter, agent.session)
   if (measurement === undefined) return null
-  return compactMeasuredRegion(deps, agent, agent.session, measurement, retainBudget, signal)
+  return compactMeasuredRegion(deps, agent, agent.session, measurement, retainBudget, true, signal)
 }
 
 /**
@@ -415,9 +532,10 @@ async function compactMeasuredRegion(
   session: Record<string, unknown>,
   measurement: TokenMeasurement,
   retainBudget: number,
+  keepUnread: boolean,
   signal?: AbortSignal,
 ): Promise<CompactionRegionResult | null> {
-  const range = selectCompactableRange(session, measurement, retainBudget)
+  const range = selectCompactableRange(session, measurement, retainBudget, keepUnread)
   if (range === null) return null
   const result = await deps.compaction.compactRegion(range.start, range.end, agent, signal)
   return isUnknownRecord(result) ? result as CompactionRegionResult : {}
@@ -442,9 +560,9 @@ async function compactOnPressure(ctx: HostContext, payload: unknown): Promise<vo
   const policy = policyOf(ctx)
   if (!isUnknownRecord(payload) || !isUnknownRecord(payload.agent)) return
   const agent = payload.agent
-  const target = await targetOf(ctx, agent, signalOf(payload), policy)
+  const target = await targetOf(ctx, agent, payload.modelSelection, signalOf(payload), policy)
   if (target === undefined) return
-  const measurement = measurementOf(target.meter, target.session)
+  const measurement = measurementOf(target.meter, target.session, target.requestHeader)
   if (measurement === undefined) return
   if (measurement.totalTokens < target.threshold) return
   const result = await compactMeasuredRegion(
@@ -453,6 +571,7 @@ async function compactOnPressure(ctx: HostContext, payload: unknown): Promise<vo
     target.session,
     measurement,
     target.retainBudget,
+    true,
     signalOf(payload),
   )
   if (result === null) {
@@ -496,4 +615,3 @@ export function installCompactionPolicy(ctx: HostContext): void {
     return typeof disposer === 'function' ? disposer as () => void : undefined
   }, `${LOG_PREFIX}: compaction policy`)
 }
-

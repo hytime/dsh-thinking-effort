@@ -163,8 +163,9 @@ const versionRanges: readonly VersionRange[] = [
     //   `client/ui-settings` adds optional owner-prop types; `client/store`
     //   renames one catch binding. None of them changes a shape this plugin
     //   sends or receives.
-    // - pi-ai's `compatProfile` and every `COMPAT_GATE` are unchanged, so the
-    //   editable field set stays at the 18 this plugin maps.
+    // - pi-ai's gates add newer fields outside this plugin's 18-field subset
+    //   and widen `supportsStrictMode` to Mistral/Google. Every field this
+    //   plugin maps is still offered where the API/protocol offers it.
     minimum: '0.2.3-0',
     maximumExclusive: '0.2.4-0',
     capabilities: {
@@ -190,8 +191,9 @@ const versionRanges: readonly VersionRange[] = [
     //   change**; only the manifest version differs.
     // - `settings` changes one JSDoc comment (the config editor's home-patch
     //   behaviour). No code path this plugin calls is touched.
-    // - `llm-pi-ai`'s `index.ts` is unchanged, so `compatProfile` and every
-    //   `COMPAT_GATE` keep offering the 18 fields this plugin maps.
+    // - `llm-pi-ai`'s profile and gates keep every one of the 18 fields this
+    //   plugin maps. They also offer additional newer fields that this plugin
+    //   intentionally does not expose.
     // - `client/store`, `client/ui-slots`, `client/ui-settings`,
     //   `boot/app-boot` and `api/settings-controller` are byte-identical.
     //
@@ -205,10 +207,9 @@ const versionRanges: readonly VersionRange[] = [
     // Verified against `0.3.0-rc.1` on a live Host, not only against the alpha.
     // The Client Service catalogue there is down to `layout`, `locale`,
     // `sessions`, `slots`, `theme`, `timer`, `uiWorkspace` and `workspaces`, so
-    // the optional `ctx.configForms` this plugin probes is gone for good.
-    // `capabilities.externalLanguages` stays true because `locale.addLanguage`
-    // is still served; the loss only removes `formFor`, and every save falls
-    // back to `remote.settings` — the path a pre-0.1.7 host already used.
+    // the optional `ctx.configForms` this plugin probes is absent there.
+    // Later 0.4.x builds provide `configForms` again; the plugin's runtime probe
+    // handles both states, falling back to `remote.settings` when it is absent.
     minimum: '0.3.0-0',
     maximumExclusive: '0.3.1-0',
     capabilities: {
@@ -266,9 +267,11 @@ const versionRanges: readonly VersionRange[] = [
     //   `auxiliaryAutomatic` fields to the model catalog; nothing existing
     //   changes shape.
     // - `client/ui-settings`'s slot contract changes comments only.
-    // - `llm-pi-ai`'s `index.ts` changes comments only; the `COMPLETIONS`
-    //   gate keeps offering the same 18 fields, adding only two fields this
-    //   plugin does not map (`thinkingConfig`, `requiresToolCallId`).
+    // - `llm-pi-ai`'s compat gates keep offering each of the 18 fields this
+    //   plugin maps, while also offering newer fields it deliberately leaves
+    //   out of its subset (for example Google's `thinkingConfig` and
+    //   `requiresToolCallId`). Protocol gating in `gateway/fields.ts` mirrors
+    //   the DSH 0.4.1 gates for Google, Mistral and Anthropic.
     // - `boot/app-boot` adds `credentials` to the required services and a
     //   telemetry opt-out helper — neither is read by this plugin.
     // - `client/connection`, `client/locale`, `api/remotes` are either
@@ -308,9 +311,11 @@ const versionRanges: readonly VersionRange[] = [
     //   and `fiber.uid` → `fiber.id` inside the service. This plugin never
     //   reads those fields; the controller, `configForms` and descriptor shapes
     //   are untouched.
-    // - `llm-pi-ai`'s `catalog.ts` and `index.ts` are unchanged, so
-    //   `compatProfile` and every `COMPAT_GATE` keep offering the 18 fields this
-    //   plugin maps. `login.ts` and `registry.ts` change 4 lines each.
+    // - `llm-pi-ai` keeps every compat field this plugin maps; newer fields
+    //   outside its 18-field subset remain available only in DSH's own editor.
+    //   The 0.4.1 pi-ai 1.12 catalog removes 22 models, so the defaults fill now
+    //   asks the live `llm.resolveModelInfo` before writing and skips entries
+    //   whose catalog reasoning already exists or whose lookup fails.
     // - `client/ui-slots` and `client/store` are byte-identical.
     // - `api/settings-controller`, `api/remotes`, `client/connection`,
     //   `client/locale`, `client/ui-model-selection` are cordis-internal
@@ -319,11 +324,12 @@ const versionRanges: readonly VersionRange[] = [
     // - `boot/app-boot` swaps the same cordis liveness names and adds a
     //   `group-row` helper; neither is read by this plugin.
     //
-    // Of the 17 upgrade guides added in `0.4.1-alpha.1`, none touches a
-    // surface this plugin consumes. `cordis-fiber-*` concerns code that
-    // inspects `fiber.uid`/`state` or aborts on `fiber.signal`; the upgrade
-    // guides about agent presets, the model catalog, credentials, schedules
-    // and workspace paths concern other consumers.
+    // The 0.4.1 pi-ai 1.12 model-catalog guide is relevant: stored
+    // `modelOverrides` for removed ids are reported and new overrides for them
+    // are rejected. The plugin's fill skips entries the live registry cannot
+    // resolve, and its compaction/subagent policies follow the 0.4.1 route and
+    // explicit-delegation semantics. The remaining guides do not rename a
+    // surface this plugin calls.
     minimum: '0.4.1-0',
     maximumExclusive: '0.4.2-0',
     capabilities: {

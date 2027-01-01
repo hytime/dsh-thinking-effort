@@ -97,6 +97,12 @@ const flush = async (): Promise<void> => {
   await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
 }
 
+const keydown = (target: EventTarget, init: KeyboardEventInit): void => {
+  act(() => {
+    target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }))
+  })
+}
+
 describe('LegacyMigrationModal', () => {
   it('renders nothing when no migration is pending', async () => {
     const { settings } = bridge({ legacyMigration: { pending: false, candidates: [] } })
@@ -270,5 +276,124 @@ describe('LegacyMigrationModal', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('focuses the first action when the prompt appears asynchronously', async () => {
+    const { settings } = bridge({ legacyMigration: { pending: true, candidates: CANDIDATES } })
+    const element = mount(settings)
+    await flush()
+    const dialog = element.querySelector<HTMLElement>('[role="dialog"]')
+    const later = element.querySelector<HTMLButtonElement>('[data-testid="legacy-later"]')
+    expect(document.activeElement).toBe(later)
+    expect(dialog?.contains(document.activeElement)).toBe(true)
+  })
+
+  it('cycles Tab and Shift+Tab within the dialog actions', async () => {
+    const { settings } = bridge({ legacyMigration: { pending: true, candidates: CANDIDATES } })
+    const element = mount(settings)
+    await flush()
+    const dialog = element.querySelector<HTMLElement>('[role="dialog"]')!
+    const later = element.querySelector<HTMLButtonElement>('[data-testid="legacy-later"]')!
+    const apply = element.querySelector<HTMLButtonElement>('[data-testid="legacy-apply"]')!
+
+    expect(document.activeElement).toBe(later)
+    keydown(later, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(apply)
+    keydown(apply, { key: 'Tab' })
+    expect(document.activeElement).toBe(later)
+
+    act(() => { dialog.focus() })
+    keydown(dialog, { key: 'Tab' })
+    expect(document.activeElement).toBe(later)
+    keydown(later, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(apply)
+  })
+
+  it('treats Escape as Later, never as a write', async () => {
+    const { settings, writes } = bridge({ legacyMigration: { pending: true, candidates: CANDIDATES } })
+    const element = mount(settings)
+    await flush()
+    const apply = element.querySelector<HTMLButtonElement>('[data-testid="legacy-apply"]')
+    act(() => { apply?.focus() })
+    keydown(apply ?? document, { key: 'Escape' })
+    await flush()
+    expect(writes).toEqual([])
+    expect(element.textContent).toBe('')
+  })
+
+  it('restores focus to the previously focused control when the prompt closes', async () => {
+    const opener = document.createElement('button')
+    opener.type = 'button'
+    opener.textContent = 'Open settings'
+    document.body.append(opener)
+    try {
+      opener.focus()
+      const { settings } = bridge({ legacyMigration: { pending: true, candidates: CANDIDATES } })
+      const element = mount(settings)
+      await flush()
+      expect(document.activeElement).toBe(element.querySelector('[data-testid="legacy-later"]'))
+      keydown(document.activeElement ?? document, { key: 'Escape' })
+      await flush()
+      expect(document.activeElement).toBe(opener)
+    } finally {
+      opener.remove()
+    }
+  })
+
+  it('restores focus when it unmounts while the prompt is open', async () => {
+    const opener = document.createElement('button')
+    opener.type = 'button'
+    opener.textContent = 'Open settings'
+    document.body.append(opener)
+    try {
+      opener.focus()
+      const { settings } = bridge({ legacyMigration: { pending: true, candidates: CANDIDATES } })
+      mount(settings)
+      await flush()
+      expect(document.activeElement).not.toBe(opener)
+      act(() => { root?.unmount() })
+      root = undefined
+      expect(document.activeElement).toBe(opener)
+    } finally {
+      opener.remove()
+    }
+  })
+
+  it('hides the page behind the dialog and restores it on close', async () => {
+    const background = document.createElement('button')
+    background.type = 'button'
+    background.textContent = 'Background control'
+    document.body.append(background)
+    try {
+      const { settings } = bridge({ legacyMigration: { pending: true, candidates: CANDIDATES } })
+      const element = mount(settings)
+      await flush()
+      const dialog = element.querySelector<HTMLElement>('[role="dialog"]')
+      expect(background.getAttribute('aria-hidden')).toBe('true')
+      expect(background.hasAttribute('inert')).toBe(true)
+      expect(dialog?.getAttribute('aria-hidden')).toBeNull()
+      expect(dialog?.hasAttribute('inert')).toBe(false)
+      keydown(document.activeElement ?? document, { key: 'Escape' })
+      await flush()
+      expect(background.hasAttribute('aria-hidden')).toBe(false)
+      expect(background.hasAttribute('inert')).toBe(false)
+    } finally {
+      background.remove()
+    }
+  })
+
+  it('postpones on the backdrop but leaves in-card clicks to the dialog', async () => {
+    const { settings, writes } = bridge({ legacyMigration: { pending: true, candidates: CANDIDATES } })
+    const element = mount(settings)
+    await flush()
+    const mask = element.querySelector<HTMLElement>('[data-testid="legacy-migration-mask"]')
+    await act(async () => { element.querySelector<HTMLElement>('[data-testid="legacy-candidate"]')?.click() })
+    await flush()
+    expect(writes).toEqual([])
+    expect(element.textContent).not.toBe('')
+    await act(async () => { mask?.click() })
+    await flush()
+    expect(writes).toEqual([])
+    expect(element.textContent).toBe('')
   })
 })

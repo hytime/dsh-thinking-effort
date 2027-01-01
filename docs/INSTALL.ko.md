@@ -31,13 +31,13 @@ ls "${DSH_HOME:-$HOME/.dsh}/profiles"
 
 게시 패키지의 Host 진입점은 `lib/index.js`, Client 진입점은 `lib/client.js`입니다. TypeScript 또는 locale 소스에서 개발할 때는 DSH를 실행하거나 패키지를 만들기 전에 `pnpm run build`를 실행하세요.
 
-현재 DSH에는 공개된 semver metadata 계약이 없으므로 런타임 capability detection이 권위 있는 출처입니다. 선택적 버전은 명시적인 metadata 또는 테스트 입력이 있을 때만 사용하며, 알 수 없는 유효한 버전도 감지된 capability에 따라 계속 실행합니다. 최신 `remote.settings`와 이전 `connection.api.settings`를 모두 지원합니다.
+현재 DSH에는 공개된 semver metadata 계약이 없으므로 런타임 capability detection이 권위 있는 출처입니다. 선택적 버전은 명시적인 metadata 또는 테스트 입력이 있을 때만 사용하며, 알 수 없는 유효한 버전도 감지된 capability에 따라 계속 실행합니다. 지원 Host(`>=0.1.7-alpha.1`, `0.4.1-alpha.1`까지 검증)는 최신 `remote.settings`를 통한 entry-config 모델을 사용합니다. 구 `connection.api.settings` 폴백은 오래된 profile용으로 선택 사항으로 남습니다.
 
 ### DSH Runtime, Gateway Protocol 및 Settings 모델 호환 경계
 
 이 호환성 계층들은 서로 별개입니다.
 
-- **DSH Runtime:** Settings transport는 최신 DSH에서 `remote.settings`, 이전 DSH에서 `connection.api.settings`입니다. 플러그인은 실제 런타임 capability를 감지하고 이전 경로 fallback을 선택 사항으로 유지합니다.
+- **DSH Runtime:** 지원 Host는 `remote.settings`로 entry-config Settings 모델을 사용합니다. 클라이언트는 오래된 profile용으로 `connection.api.settings` 폴백을 선택적으로 감지하지만 namespace Settings 모델은 더 이상 지원 Host가 아닙니다.
 - **Gateway Protocol:** DSH schema가 제공하는 경우 공식 `llm-pi-ai.compat` 필드를 사용합니다. 선택 사항인 `dsh-llm-openai-completions` transport를 설치하고 활성화하면 조건을 충족하는 사용자 지정 OpenAI 호환 사고 provider를 takeover할 수 있습니다.
 - **Settings model:** DSH는 각 Loader 항목 자체의 `Config` schema에서 설정 폼을 도출하고(`entry-config`) 설정 문서를 현재 profile의 `cordis.patch.yml`에 저장합니다. 이 플러그인의 섹션은 Loader 항목 ID `thinking-effort`로 지정합니다. 이것이 플러그인이 지원하는 유일한 설정 모델이며, `0.1.7-alpha.1`이 설치 가능한 가장 오래된 호스트입니다.
 
@@ -45,9 +45,9 @@ version-map은 다음 규칙으로 게이트웨이 capability를 판정합니다
 
 | DSH 범위 | Gateway compat 필드 | Takeover transport |
 | --- | --- | --- |
-| `0.1.7-alpha.1`부터 `<0.4.2-0`까지 | schema가 노출하는 경우 18개 필드 모두 지원 | 선택 사항 |
+| `0.1.7-alpha.1`부터 `<0.4.2-0`까지 | schema와 route 프로토콜이 노출하는 경우 이 18개 매핑 필드를 지원하며, 새로운 DSH에는 이 부분집합 밖의 필드도 있음 | 선택 사항 |
 
-DSH `0.1.0-rc.8` 이후 지원 범위에서는 필드 사용 가능 여부가 런타임 schema 노출에 따라 결정됩니다.
+DSH `0.1.7-alpha.1` 이후 지원 범위에서는 필드 사용 가능 여부가 런타임 schema 노출에 따라 결정됩니다.
 런타임 schema가 노출하지 않는 필드는 UI에 표시되지 않습니다. 선택 사항인 transport가 설치되지 않았거나 비활성화된 경우 takeover를 적용하지 않습니다.
 
 ## OpenCode 세션 Header
@@ -200,10 +200,11 @@ Settings의 provider 전역 영역에서는 해당 provider 아래 모든 모델
 | --- | --- |
 | `openai-completions` | `supportsMaxOutputTokens`를 제외한 모든 필드 |
 | `openai-responses`, `azure-openai-responses`, `openai-codex-responses` | `supportsDeveloperRole`, `supportsStrictMode`, `supportsLongCacheRetention`, `supportsMaxOutputTokens` |
-| `anthropic-messages` | `supportsLongCacheRetention` |
+| `anthropic-messages` | `supportsStrictMode`, `supportsLongCacheRetention` |
 | `bedrock-converse-stream` | `supportsStrictMode` |
+| `google-generative-ai`, `google-vertex`, `mistral-conversations` | `supportsStrictMode` |
 
-알려진 프로토콜에서는 목록에 없는 필드를 UI에 표시하지 않으며 기록하지도 않습니다. 라우트에 인식 가능한 `api`가 없으면 런타임 schema와 DSH 검증을 최종 기준으로 사용합니다.
+알려진 프로토콜에서는 목록에 없는 필드를 UI에 표시하지 않으며 기록하지도 않습니다. 알려진 프로토콜에 매칭 필드가 없거나 비어 있지 않은 알 수 없는 `api`이면 모든 필드를 숨기고, `api`가 없을 때만 기존 전체 필드 폴백을 사용하며 런타임 schema와 DSH 검증을 최종 기준으로 삼습니다.
 
 catalog 모델과 `models[]` 항목 모두 compat 편집을 지원합니다. 전자는 `modelOverrides.<model>.compat`, 후자는 `models[].compat`을 사용합니다.
 
@@ -251,7 +252,7 @@ dsh plugin --profile <profile> add @hytime/dsh-thinking-effort
 현재 릴리스 버전을 명시하여 설치합니다.
 
 ```bash
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.6
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
 ```
 
 공식 CLI가 profile 의존성, lockfile 및 `dsh.profile.bundles`를 자동으로 업데이트합니다. YAML 행을 수동으로 추가하지 마세요.
@@ -267,7 +268,7 @@ dsh plugin --profile <profile> update @hytime/dsh-thinking-effort
 특정 버전으로 업데이트하려면 다음을 사용합니다.
 
 ```bash
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.6
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
 ```
 
 Host 변경에는 DSH를 재시작하고 Client 변경에는 Web 페이지를 새로 고치세요.
@@ -285,7 +286,7 @@ github:hytime/dsh-thinking-effort
 
 ```bash
 dsh plugin --profile <profile> remove dsh-thinking-effort
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.6
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
 ```
 
 다른 도구로 의존성을 제거했지만 이전 bundle이 남아 있으면 composition을 확인합니다.
@@ -299,7 +300,7 @@ dsh --profile <profile> --dump-default-config
 ```bash
 dsh plugin --profile <profile> add github:hytime/dsh-thinking-effort#<old-commit>
 dsh plugin --profile <profile> remove dsh-thinking-effort
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.6
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
 ```
 
 새 bundle 목록에 이전 패키지 이름을 추가하지 마세요.
@@ -314,7 +315,7 @@ grep -n "@hytime/dsh-thinking-effort" \
 node -p "require('${DSH_HOME:-$HOME/.dsh}/profiles/<profile>/node_modules/@hytime/dsh-thinking-effort/package.json').version"
 ```
 
-이 릴리스의 버전은 `0.4.6`이어야 합니다.
+이 릴리스의 버전은 `0.4.7`이어야 합니다.
 
 ## 일본어 및 한국어 지원 상태
 
@@ -344,8 +345,8 @@ name: dsh-thinking-effort
 
 DSH를 재시작하고 Web 페이지를 새로 고친 다음 **Settings → Model capabilities and effort**를 엽니다.
 
-1. DSH `0.1.2-alpha.1` 이상에서는 언어 선택기에 `中文`, `English`, `日本語`, `한국어`가 표시됩니다. 고정된 내장 locale ID만 허용하는 이전 DSH에서는 `中文`과 `English`만 사용할 수 있습니다.
-2. **기본 추론 강도 자동 보완** 스위치는 기본적으로 켜져 있습니다. 끄면 시작 및 설정 변경 시 자동 보완을 중단하며 기존 값은 삭제되지 않습니다.
+1. 페이지 언어 선택기는 호스트 locale snapshot이 노출하는 모든 언어를 나열합니다. DSH 0.4.1에는 `中文`, `English`, `日本語`, `한국어`와 함께 `es`, `fr`, `de`, `ru`, `pt`가 포함됩니다. locale 목록이 없는 구 Host에서는 이 4개 언어로 폴백합니다.
+2. **기본 추론 강도 자동 보완** 스위치는 기본적으로 켜져 있습니다. DSH 0.4.x에서는 보완 전에 실행 중인 LLM 레지스트리에 문의하여 카탈로그에서 이미 추론 정보가 해석되는 모델은 카탈로그 상속을 유지하고, 조회에 실패한 항목(예: pi-ai 1.12에서 삭제된 모델)은 전체 배치 거부를 피하기 위해 건너뜁니다. 끄면 시작 및 설정 변경 시 자동 보완을 중단하며 기존 값은 삭제되지 않습니다.
 3. **Subagent default effort** 카드에 현재 기본값과 **Apply**가 표시됩니다.
 4. **Quick settings**에서 공식 DeepSeek 방식 또는 일반 프리셋을 일괄 적용할 수 있습니다.
 5. 제공자/모델 목록에서 검색, 펼치기/접기, 입력 기능, 컨텍스트 길이 및 모델 설정 버튼을 확인할 수 있습니다.

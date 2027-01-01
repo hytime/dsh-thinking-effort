@@ -1,6 +1,6 @@
 {
   "name": "@hytime/dsh-thinking-effort",
-  "version": "0.4.6",
+  "version": "0.4.7",
   "description": "为 DSH 的 pi-ai 第三方模型补充可配置的思考强度档位，并设置子 agent 默认思考强度。",
   "icon": "./icon.svg",
   "private": false,
@@ -107,11 +107,17 @@
       "default": "./lib/entries/composer.js"
     },
     "./settings/locale/*.json": "./locale/entries/settings/*.json",
+    "./settings/icon": "./icon.svg",
     "./opencode/locale/*.json": "./locale/entries/opencode/*.json",
+    "./opencode/icon": "./icon.svg",
     "./compaction/locale/*.json": "./locale/entries/compaction/*.json",
+    "./compaction/icon": "./icon.svg",
     "./subagent/locale/*.json": "./locale/entries/subagent/*.json",
+    "./subagent/icon": "./icon.svg",
     "./migration/locale/*.json": "./locale/entries/migration/*.json",
+    "./migration/icon": "./icon.svg",
     "./composer/locale/*.json": "./locale/entries/composer/*.json",
+    "./composer/icon": "./icon.svg",
     "./icon": "./icon.svg",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
@@ -119,7 +125,7 @@
     "./locale/ko.json": "./locale/ko.json"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.0.1 || ^4.0.6-alpha.1",
+    "@deepseek-ai/cordis": "^4.0.1 || ^4.0.6-alpha.1 || >=4.2.0-alpha.1 <4.2.1-0 || >=4.2.2-alpha.3 <4.2.3-0 || >=4.3.1-alpha.1 <4.3.2-0",
     "@deepseek-ai/dsh": ">=0.1.7-alpha.1"
   },
   "keywords": [

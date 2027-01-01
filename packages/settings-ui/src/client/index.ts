@@ -83,7 +83,16 @@ function configFormsView(context: ClientContext): ConfigFormsService {
       ? value as ConfigFormsService
       : undefined
   }
-  return { get: (entryId) => resolve()?.get(entryId) }
+  return {
+    get: (entryId) => resolve()?.get(entryId),
+    whileServed: (namespaces, register) => {
+      const service = resolve()
+      if (service?.whileServed !== undefined) return service.whileServed(namespaces, register)
+      // Older hosts have no shipped-namespace mirror; keep the page visible
+      // exactly as it was and let the editor report a missing section.
+      return register(new Set(namespaces))
+    },
+  }
 }
 
 export interface SettingsApplyOptions {
@@ -98,6 +107,7 @@ export function apply(context: ClientContext, options: SettingsApplyOptions = {}
   if (slots === undefined) return
   const connection = context.get('connection') as import('@hytime/dsh-plugin-kit').ClientConnection | undefined
   const locale = context.get('locale') as ClientLocale
+  const configForms = configFormsView(context)
   let mounted = false
 
   const mount = (settings: ReturnType<typeof settingsBridge>): void => {
@@ -136,33 +146,54 @@ export function apply(context: ClientContext, options: SettingsApplyOptions = {}
       settings: observedSettings, locale, t: translate, takeoverRuntime: runtime,
       switches, onMounted,
     })
-    slots.inject(SLOT_NAME, () => registerComponentSlot(switches, 'settings', () => slots.register(
-      {
-        name: SLOT_NAME,
-        id: SLOT_ID,
-        order: SLOT_ORDER,
-        locale: LOCALE_NS,
-        label: () => translate('pageTitle'),
-      },
-      renderSettingsEditor,
-    )))
-    // The Plugins page shows settings.section on a row's own configuration
-    // surface, but a bundle whose root row module equals the package name
-    // renders bundleSections as empty. Contribute the same editor explicitly
-    // through the official bundle-settings list so the plugin's Settings tab
-    // shows the configuration without duplicating any UI.
-    slots.inject(BUNDLE_SETTINGS_NAME, () => registerComponentSlot(switches, 'settings', () => slots.register(
-      {
-        name: BUNDLE_SETTINGS_NAME,
-        id: BUNDLE_SETTINGS_ID,
-        order: SLOT_ORDER,
-      },
-      (props: BundleSettingsProps) => {
-        const subject = props.subject
-        if (subject?.kind !== 'bundle' || subject.pkg?.name !== name) return null
-        return renderSettingsEditor()
-      },
-    )))
+    // Both editor surfaces edit llm-pi-ai, so DSH 0.4.0+ withdraws them while
+    // that namespace is not served. Older hosts lack whileServed and keep the
+    // previous always-registered behavior through the compatibility fallback.
+    const registerSettingsSurfaces = (): (() => void) => {
+      const disposeSection = slots.inject(SLOT_NAME, () => registerComponentSlot(switches, 'settings', () => slots.register(
+        {
+          name: SLOT_NAME,
+          id: SLOT_ID,
+          order: SLOT_ORDER,
+          locale: LOCALE_NS,
+          label: () => translate('pageTitle'),
+        },
+        renderSettingsEditor,
+      )))
+      // The Plugins page shows settings.section on a row's own configuration
+      // surface, but a bundle whose root row module equals the package name
+      // renders bundleSections as empty. Contribute the same editor explicitly
+      // through the official bundle-settings list so the plugin's Settings tab
+      // shows the configuration without duplicating any UI.
+      const disposeBundle = slots.inject(BUNDLE_SETTINGS_NAME, () => registerComponentSlot(switches, 'settings', () => slots.register(
+        {
+          name: BUNDLE_SETTINGS_NAME,
+          id: BUNDLE_SETTINGS_ID,
+          order: SLOT_ORDER,
+        },
+        (props: BundleSettingsProps) => {
+          const subject = props.subject
+          if (subject?.kind !== 'bundle' || subject.pkg?.name !== name) return null
+          return renderSettingsEditor()
+        },
+      )))
+      return () => {
+        disposeBundle()
+        disposeSection()
+      }
+    }
+    const liveConfigForms = context.get('configForms') as ConfigFormsService | undefined
+    if (typeof liveConfigForms?.whileServed === 'function') {
+      context.effect(
+        () => configForms.whileServed!(['llm-pi-ai'], registerSettingsSurfaces),
+        'dsh-thinking-effort: settings surfaces follow llm-pi-ai service',
+      )
+    } else {
+      // Legacy hosts and the pre-0.4 client used to have no whileServed API.
+      // `slots.inject` already owns its effect, so no extra cleanup wrapper is
+      // needed or wanted here.
+      registerSettingsSurfaces()
+    }
     slots.inject(OVERLAY_NAME, () => slots.register(
       { name: OVERLAY_NAME, id: OVERLAY_ID, order: OVERLAY_ORDER },
       () => createElement(MigrationOverlayGate, { settings: observedSettings, t: translate, switches }),
@@ -170,7 +201,7 @@ export function apply(context: ClientContext, options: SettingsApplyOptions = {}
   }
 
   const mountFromRemote = (): void => {
-    mount(settingsBridge(connection, context.get('remote.settings'), locale.addLanguage, configFormsView(context)))
+    mount(settingsBridge(connection, context.get('remote.settings'), locale.addLanguage, configForms))
   }
   mountFromRemote()
   context.on('internal/service', (serviceName) => {

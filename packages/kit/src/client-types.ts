@@ -202,6 +202,11 @@ export interface ConfigFormFace {
 /** The optional `ctx.configForms` service itself. */
 export interface ConfigFormsService {
   get(entryId: string): ConfigFormFace | undefined
+  /**
+   * DSH 0.4.0+ shared-mirror subscription: run `register` while any watched
+   * namespace is served. Older hosts have only `get`.
+   */
+  whileServed?(namespaces: readonly string[], register: (served: ReadonlySet<string>) => () => void): () => void
 }
 
 export interface SettingsApi {
@@ -240,7 +245,7 @@ export type LocaleCode = 'zh' | 'en' | 'ja' | 'ko'
 
 export interface LocaleSnapshot {
   readonly active?: string
-  readonly locales?: readonly { readonly id?: string }[]
+  readonly locales?: readonly { readonly id?: string; readonly label?: string }[]
 }
 
 export interface ClientLocale {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   LEGACY_FAILED_PREFIX,
   legacyCandidatesOf,
@@ -19,6 +19,190 @@ import type { SettingsApi, Translation } from '@hytime/dsh-plugin-kit'
 const POLL_ATTEMPTS = 15
 /** Delay between those reads, in milliseconds. */
 const POLL_INTERVAL_MS = 2000
+
+/** Keyboard-reachable controls, in document order; disabled controls are skipped. */
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not(:disabled)',
+  'input:not([type="hidden"]):not(:disabled)',
+  'select:not(:disabled)',
+  'textarea:not(:disabled)',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ')
+
+/**
+ * Foreground layers owned by other parts of the shell. DSH portals its own
+ * dialogs and menus to `<body>`, so they can sit above this modal; their keys
+ * and focus must be left alone.
+ */
+const FOREGROUND_LAYER_SELECTOR = '[role="dialog"][aria-modal="true"], [data-menu-popup], [role="menu"]'
+
+/** Body metadata siblings that gain nothing from `aria-hidden` or `inert`. */
+const NON_VISUAL_BACKGROUND_TAGS = new Set(['BASE', 'LINK', 'META', 'NOSCRIPT', 'SCRIPT', 'STYLE', 'TEMPLATE', 'TITLE'])
+
+/** Attributes this modal replaced on a background sibling, restored on close. */
+interface SavedBackgroundState {
+  readonly ariaHidden: string | null
+  readonly inert: string | null
+}
+
+function foregroundOwnerOf(element: Element | null): Element | null {
+  return element?.closest(FOREGROUND_LAYER_SELECTOR) ?? null
+}
+
+/** Whether focus belongs to another dialog or menu that owns its own keys. */
+function focusOwnedByOtherLayer(dialog: HTMLElement, element: Element | null): boolean {
+  const owner = foregroundOwnerOf(element)
+  return owner !== null && owner !== dialog && !dialog.contains(owner)
+}
+
+function focusableElements(dialog: HTMLElement): HTMLElement[] {
+  return Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+    .filter((element) => element.closest('[inert], [hidden]') === null)
+}
+
+/**
+ * Focus the dialog's marked control, its first enabled control, or the dialog
+ * itself when every action is disabled (the submitting phase).
+ */
+function focusIntoDialog(dialog: HTMLElement, doc: Document): void {
+  if (dialog.contains(doc.activeElement)) return
+  const target = dialog.querySelector<HTMLElement>('[data-modal-autofocus]')
+    ?? focusableElements(dialog)[0]
+    ?? dialog
+  target.focus({ preventScroll: true })
+}
+
+/**
+ * Own keyboard focus for the lifetime of the prompt.
+ *
+ * The prompt opens asynchronously, so the previously focused element is
+ * captured when the dialog actually enters the DOM, not when the plugin mounts.
+ * Escape follows the Later button's non-destructive path; closing the dialog by
+ * any means returns focus to the earlier owner.
+ *
+ * Background siblings are hidden with both `aria-hidden` and `inert` rather
+ * than a portal: the overlay slot is already inside the shell's root, so the
+ * siblings encountered while walking up to `<body>` are exactly the page
+ * behind the dialog. A sibling that hosts another foreground dialog or menu is
+ * left untouched so a newer layer can still take and restore focus.
+ */
+function useModalFocusTrap(
+  open: boolean,
+  dialogRef: { readonly current: HTMLDivElement | null },
+  maskRef: { readonly current: HTMLDivElement | null },
+  onEscape: () => void,
+): void {
+  useLayoutEffect(() => {
+    if (!open) return undefined
+    const dialog = dialogRef.current
+    const mask = maskRef.current
+    if (dialog === null || mask === null) return undefined
+
+    const doc = dialog.ownerDocument
+    const previousFocus = doc.activeElement instanceof HTMLElement ? doc.activeElement : null
+    const hidden = new Map<HTMLElement, SavedBackgroundState>()
+
+    const hideBackground = (): void => {
+      let child: HTMLElement | null = mask
+      while (child !== null && child !== doc.body) {
+        const parent: HTMLElement | null = child.parentElement
+        if (parent === null) break
+        for (const sibling of Array.from(parent.children)) {
+          if (sibling === child || !(sibling instanceof HTMLElement)) continue
+          if (NON_VISUAL_BACKGROUND_TAGS.has(sibling.tagName) || hidden.has(sibling)) continue
+          // A newer dialog or menu can sit above this one; making its subtree
+          // inert would strand its focus and its eventual focus restoration.
+          if (sibling.matches(FOREGROUND_LAYER_SELECTOR) || sibling.querySelector(FOREGROUND_LAYER_SELECTOR) !== null) continue
+          hidden.set(sibling, {
+            ariaHidden: sibling.getAttribute('aria-hidden'),
+            inert: sibling.getAttribute('inert'),
+          })
+          sibling.setAttribute('aria-hidden', 'true')
+          sibling.setAttribute('inert', '')
+        }
+        child = parent
+      }
+    }
+
+    const restoreBackground = (): void => {
+      for (const [element, state] of hidden) {
+        if (state.ariaHidden === null) element.removeAttribute('aria-hidden')
+        else element.setAttribute('aria-hidden', state.ariaHidden)
+        if (state.inert === null) element.removeAttribute('inert')
+        else element.setAttribute('inert', state.inert)
+      }
+      hidden.clear()
+    }
+
+    const focusin = (event: FocusEvent): void => {
+      const target = event.target
+      if (!(target instanceof Element)) return
+      if (dialog.contains(target)) {
+        hideBackground()
+        return
+      }
+      if (foregroundOwnerOf(target) !== null) {
+        // Focus moved to a newer layer. Release the page so that layer can
+        // restore its own focus when it closes.
+        restoreBackground()
+        return
+      }
+      // Focus tried to land on the page. Pull it back in, then hide the page
+      // again; this also resumes this dialog after an earlier modal closes.
+      focusIntoDialog(dialog, doc)
+      hideBackground()
+    }
+
+    const keydown = (event: KeyboardEvent): void => {
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229
+        || event.ctrlKey || event.altKey || event.metaKey) return
+      const target = event.target instanceof Element ? event.target : null
+      if (focusOwnedByOtherLayer(dialog, doc.activeElement) || focusOwnedByOtherLayer(dialog, target)) return
+      if (event.key === 'Escape' && !event.shiftKey) {
+        event.preventDefault()
+        if (!event.repeat) onEscape()
+        return
+      }
+      if (event.key !== 'Tab') return
+      const items = focusableElements(dialog)
+      const first = items[0] ?? dialog
+      const last = items.at(-1) ?? dialog
+      const focused = doc.activeElement
+      const active = focused instanceof HTMLElement && dialog.contains(focused) ? focused : null
+      // The container, a non-tabbable child, or focus outside the dialog starts
+      // the cycle at an edge; middle controls keep their native traversal.
+      const atEdge = active === null || active === dialog || !items.includes(active)
+        || (event.shiftKey ? active === first : active === last)
+      if (!atEdge) return
+      event.preventDefault()
+      ;(event.shiftKey ? last : first).focus({ preventScroll: true })
+    }
+
+    doc.addEventListener('focusin', focusin, true)
+    doc.addEventListener('keydown', keydown)
+    // Another modal above this one keeps focus for now; the focusin listener
+    // resumes this dialog when focus returns.
+    if (!focusOwnedByOtherLayer(dialog, doc.activeElement)) {
+      focusIntoDialog(dialog, doc)
+      hideBackground()
+    }
+
+    return () => {
+      doc.removeEventListener('focusin', focusin, true)
+      doc.removeEventListener('keydown', keydown)
+      restoreBackground()
+      const focused = doc.activeElement
+      if (previousFocus !== null && previousFocus.isConnected
+        && previousFocus !== dialog && !dialog.contains(previousFocus)
+        && previousFocus !== doc.body && previousFocus !== doc.documentElement
+        && !focusOwnedByOtherLayer(dialog, focused)
+        && previousFocus.closest('[inert], [hidden]') === null) {
+        previousFocus.focus({ preventScroll: true })
+      }
+    }
+  }, [dialogRef, maskRef, onEscape, open])
+}
 
 interface Props {
   readonly settings: SettingsApi
@@ -54,6 +238,34 @@ type Phase =
  */
 export function LegacyMigrationModal({ settings, t, palette = iosPalette() }: Props) {
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const maskRef = useRef<HTMLDivElement>(null)
+  const open = phase.kind !== 'idle' && phase.kind !== 'later'
+
+  /**
+   * The non-destructive exit used by Later, Escape, and the backdrop. A
+   * submission the Host is still confirming keeps the dialog up, matching the
+   * disabled Later button.
+   */
+  const postpone = useCallback((): void => {
+    setPhase((previous) => (previous.kind === 'submitting' ? previous : { kind: 'later' }))
+  }, [])
+
+  useModalFocusTrap(open, dialogRef, maskRef, postpone)
+
+  /**
+   * A focused button that becomes disabled (the submitting phase disables every
+   * action) can drop focus to `<body>`. Keep focus inside the dialog while it is
+   * open, without stealing it from a newer dialog that took it meanwhile.
+   */
+  useLayoutEffect(() => {
+    if (!open) return
+    const dialog = dialogRef.current
+    if (dialog === null) return
+    const doc = dialog.ownerDocument
+    if (dialog.contains(doc.activeElement) || focusOwnedByOtherLayer(dialog, doc.activeElement)) return
+    focusIntoDialog(dialog, doc)
+  }, [open, phase.kind])
 
   /**
    * One read. `current` is the phase this read belongs to, passed in rather than
@@ -168,7 +380,17 @@ export function LegacyMigrationModal({ settings, t, palette = iosPalette() }: Pr
 
   return (
     <div
+      ref={maskRef}
       data-testid="legacy-migration-mask"
+      onClick={(event) => {
+        // The backdrop is the non-destructive Later path; clicks that land on
+        // the card or its controls must never close the dialog.
+        if (event.target === event.currentTarget) postpone()
+      }}
+      onMouseDown={(event) => {
+        // Keep focus on the dialog's controls when the backdrop is pressed.
+        if (event.target === event.currentTarget) event.preventDefault()
+      }}
       style={{
         position: 'fixed', inset: 0, zIndex: 1000,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -181,9 +403,11 @@ export function LegacyMigrationModal({ settings, t, palette = iosPalette() }: Pr
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={t('legacyMigrationTitle')}
+        tabIndex={-1}
         style={{
           display: 'flex', flexDirection: 'column', gap: '16px',
           width: 'min(560px, 100%)', maxHeight: '100%', overflow: 'hidden',
@@ -195,6 +419,9 @@ export function LegacyMigrationModal({ settings, t, palette = iosPalette() }: Pr
           border: `1px solid ${palette.border}`,
           borderRadius: '24px', padding: '22px 0 20px',
           boxShadow: '0 24px 60px rgba(0,0,0,0.42)',
+          // Only interactive controls draw a focus ring; the container receives
+          // programmatic focus when every action is disabled.
+          outline: 'none',
         }}
       >
         <div style={{ padding: '0 24px', fontSize: '16px', lineHeight: '24px', fontWeight: 500 }}>
@@ -246,7 +473,7 @@ export function LegacyMigrationModal({ settings, t, palette = iosPalette() }: Pr
         {/* One primary action, rightmost: the question is "migrate or not", so
             postponing and refusing carry less weight than accepting. */}
         <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', padding: '0 24px' }}>
-          <ActionButton text={t('legacyMigrationLater')} onClick={() => { setPhase({ kind: 'later' }) }} disabled={busy} tone="ghost" palette={palette} testId="legacy-later" />
+          <ActionButton text={t('legacyMigrationLater')} onClick={postpone} disabled={busy} tone="ghost" palette={palette} testId="legacy-later" />
           <ActionButton text={t('legacyMigrationDismiss')} onClick={() => { void commit(target, 'dismiss') }} disabled={busy} palette={palette} testId="legacy-dismiss" />
           <ActionButton text={t('legacyMigrationApply')} onClick={() => { void commit(target, 'migrate') }} disabled={busy} tone="primary" palette={palette} icon="check" testId="legacy-apply" />
         </div>
