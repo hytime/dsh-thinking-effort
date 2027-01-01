@@ -10,6 +10,12 @@
 
 ## [Unreleased]
 
+## [0.4.8] - 2027-01-01
+
+### 호환성 및 수정 / Compatibility and fixes
+
+- 모델 편집기의 OpenCode 세션 Header 스위치는 실행 중인 DSH/pi-ai가 아직 네이티브로 지원하지 않는 경우에만 표시합니다. DSH `0.2.0-rc.2`부터 pi-ai가 `x-opencode-session`을 직접 보내므로 설정 페이지에서 이 스위치를 숨기고, 구 호스트나 `__DSH_BOOT__.release` 메타데이터가 없는 호스트는 기능을 잃지 않도록 계속 표시합니다.
+
 ## [0.4.7] - 2027-01-01
 
 ### 호환성 및 수정 / Compatibility and fixes

@@ -13,7 +13,7 @@
 - **默认档位**：为自有 profile 中缺少 `reasoningEfforts` 的模型补上 `off`、`high`、`max`；目录已提供推理信息的模型保持继承，查询失败的条目跳过。
 - **模型编辑**：在设置页编辑档位与网关线上值、上下文长度和输入能力。
 - **网关兼容**：按 provider 或模型编辑 18 个标量 `compat` 字段，按协议显示可用项，`Auto` 恢复继承。
-- **OpenCode 请求头**：可选按模型生成 `x-opencode-session`，并覆盖 `user-agent`。
+- **OpenCode 请求头**：在 pi-ai 尚未原生支持的旧版 DSH 上，可按模型生成 `x-opencode-session` 并覆盖 `user-agent`；新版 DSH 会原生处理会话 Header，隐藏对应开关。
 - **上下文压缩**：按模型设置触发比例与保留比例，保留未读工具结果，并跟随模型切换。
 - **子 agent 默认值**：仅当 DSH 尚未显式委派或使用原生默认模型时应用默认档位与路由。
 - **Composer 滑块**：同时开启根组件行与 Composer 组件行，且宿主提供原生 options/pane 子槽时，替换原生模型菜单的推理等级行；模型选择与其他插件菜单项仍由 DSH 管理。
@@ -29,7 +29,7 @@
 dsh plugin --profile <profile> add @hytime/dsh-thinking-effort
 
 # 安装指定版本
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.8
 
 # 升级
 dsh plugin --profile <profile> update @hytime/dsh-thinking-effort
@@ -45,7 +45,7 @@ profile 确认、旧包迁移、安装验证与排查见[安装指南](./docs/IN
 
 1. 打开 DSH **设置 → 模型能力与档位**；同一编辑器也位于 **插件 → @hytime/dsh-thinking-effort → 设置**。
 2. 展开 provider 或模型，编辑推理档位、DSH 档位对应的网关值（例如 `high` → `ultra`）、上下文长度与输入能力。
-3. 需要 `x-opencode-session` 的精确模型可在模型编辑器中开启 **OpenCode 会话 Header**。
+3. 在 pi-ai 尚未原生支持 OpenCode 的旧版 DSH 上，可按需为需要 `x-opencode-session` 的精确模型开启 **OpenCode 会话 Header**；新版 DSH 原生处理该请求头，会隐藏此开关。
 4. 用**一键设置**应用预设，或在**配置备份与方案**中导出、导入和保存方案。
 5. 回到 Composer 选择模型，使用推理等级控件。
 

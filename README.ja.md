@@ -13,7 +13,7 @@
 - **既定レベル** — 自分の profile で宣言した `reasoningEfforts` 未設定のモデルに `off`、`high`、`max` を補完。カタログから継承できるモデルは変更せず、ルックアップ失敗はスキップします。
 - **モデル編集** — 設定ページで推論レベル、ゲートウェイ値、コンテキスト長、入力能力を編集。
 - **ゲートウェイ互換** — provider 単位またはモデル単位で 18 個のスカラー `compat` フィールドを設定。プロトコルに応じて表示し、`Auto` は継承を復元。
-- **OpenCode ヘッダー** — モデル単位で `x-opencode-session` を生成し、`user-agent` を任意で上書き。
+- **OpenCode ヘッダー** — pi-ai がネイティブ対応していない古い DSH では、モデル単位で `x-opencode-session` を生成し `user-agent` を上書きできます。新しい DSH はセッション Header をネイティブに処理し、スイッチを非表示にします。
 - **コンテキスト圧縮** — モデルごとのトリガー率と保持率。未読ツール結果を保護し、モデル切り替えにも追従。
 - **サブエージェント既定値** — DSH が明示的な委譲やネイティブ既定モデルを選んでいない場合だけ、既定の強度とルートを適用。
 - **Composer スライダー** — ルート行と Composer 行が有効で、標準メニューの options/pane 子スロットがあるとき、標準の推論強度行を置き換えます。モデル選択や他プラグインのメニュー項目は DSH が管理します。
@@ -29,7 +29,7 @@
 dsh plugin --profile <profile> add @hytime/dsh-thinking-effort
 
 # 特定バージョンをインストール
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.8
 
 # 更新
 dsh plugin --profile <profile> update @hytime/dsh-thinking-effort
@@ -45,7 +45,7 @@ rm -f "${DSH_HOME:-$HOME/.dsh}/thinking-effort-loaded.json"
 
 1. DSH の **Settings → Model capabilities and effort** を開きます。同じエディターは **プラグイン → @hytime/dsh-thinking-effort → 設定** にも表示されます。
 2. provider またはモデルを展開し、推論レベル、DSH のレベルに対応するゲートウェイ値（例: `high` → `ultra`）、コンテキスト長、入力能力を編集します。
-3. `x-opencode-session` が必要なモデルでは、モデル編集で **OpenCode セッション Header** を有効にします。
+3. pi-ai が OpenCode をネイティブ対応していない古い DSH では、`x-opencode-session` が必要な正確なモデルで **OpenCode セッション Header** を有効にします。新しい DSH はこの Header をネイティブに処理するため、このスイッチは表示されません。
 4. **Quick settings** でプリセットを適用するか、**設定のバックアップとプロファイル** で設定を書き出し・読み込み・保存します。
 5. Composer に戻り、モデルを選んで推論強度コントロールを使用します。
 

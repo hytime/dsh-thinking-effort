@@ -13,7 +13,7 @@
 - **기본 단계** — 사용자 profile에서 선언한 `reasoningEfforts` 없는 모델에 `off`, `high`, `max`를 채웁니다. 카탈로그에서 추론 정보를 상속하는 모델은 유지하고, 조회 실패 항목은 건너뜁니다.
 - **모델 편집** — 설정 페이지에서 추론 단계, 게이트웨이 값, 컨텍스트 길이, 입력 기능을 편집합니다.
 - **게이트웨이 호환** — provider 또는 모델별로 18개 스칼라 `compat` 필드를 설정합니다. 프로토콜에 따라 표시하며 `Auto`는 상속을 복원합니다.
-- **OpenCode 헤더** — 모델별 `x-opencode-session` 생성과 `user-agent` 덮어쓰기를 선택적으로 지원합니다.
+- **OpenCode 헤더** — pi-ai가 기본 지원하지 않는 구 DSH에서는 모델별 `x-opencode-session` 생성과 `user-agent` 덮어쓰기를 제공합니다. 최신 DSH는 세션 Header를 네이티브로 처리하며 이 스위치를 숨깁니다.
 - **컨텍스트 압축** — 모델별 트리거 비율과 보존 비율을 설정합니다. 읽지 않은 도구 결과를 보호하고 모델 전환을 따릅니다.
 - **서브에이전트 기본값** — DSH가 명시적 위임이나 네이티브 기본 모델을 이미 선택하지 않은 경우에만 기본 추론 강도와 경로를 적용합니다.
 - **Composer 슬라이더** — 루트 행과 Composer 행이 켜져 있고 기본 메뉴의 options/pane 자식 슬롯이 있을 때 기본 추론 강도 행을 대체합니다. 모델 선택과 다른 플러그인의 메뉴 항목은 DSH가 관리합니다.
@@ -29,7 +29,7 @@
 dsh plugin --profile <profile> add @hytime/dsh-thinking-effort
 
 # 특정 버전 설치
-dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.7
+dsh plugin --profile <profile> add @hytime/dsh-thinking-effort@0.4.8
 
 # 업데이트
 dsh plugin --profile <profile> update @hytime/dsh-thinking-effort
@@ -45,7 +45,7 @@ profile 확인, 이전 패키지 마이그레이션, 설치 검증과 문제 해
 
 1. DSH의 **Settings → Model capabilities and effort**를 엽니다. 같은 편집기는 **플러그인 → @hytime/dsh-thinking-effort → 설정**에도 있습니다.
 2. provider 또는 모델을 펼쳐 추론 단계, DSH 단계에 대응하는 게이트웨이 값(예: `high` → `ultra`), 컨텍스트 길이, 입력 기능을 편집합니다.
-3. `x-opencode-session`이 필요한 모델은 모델 편집기에서 **OpenCode 세션 Header**를 켭니다.
+3. pi-ai가 OpenCode를 기본 지원하지 않는 구 DSH에서는 `x-opencode-session`이 필요한 정확한 모델에 **OpenCode 세션 Header**를 켭니다. 최신 DSH는 이 Header를 네이티브로 처리하므로 해당 스위치를 표시하지 않습니다.
 4. **Quick settings**로 프리셋을 적용하거나 **설정 백업 및 프로필**에서 내보내기·가져오기·저장을 수행합니다.
 5. Composer로 돌아가 모델을 선택하고 추론 강도 컨트롤을 사용합니다.
 
