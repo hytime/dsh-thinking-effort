@@ -289,7 +289,7 @@ const versionRanges: readonly VersionRange[] = [
     },
   },
   {
-    // The 0.4.1 line. Verified through `0.4.1-alpha.1`; the bound is the first
+    // The 0.4.1 line. Verified through `0.4.1-alpha.2`; the bound is the first
     // release of the next minor line (`0.4.2-0`), so the whole `0.4.1` line and
     // its prereleases resolve here.
     //
@@ -330,6 +330,19 @@ const versionRanges: readonly VersionRange[] = [
     // resolve, and its compaction/subagent policies follow the 0.4.1 route and
     // explicit-delegation semantics. The remaining guides do not rename a
     // surface this plugin calls.
+    //
+    // `0.4.1-alpha.2` vendors cordis `4.3.1-alpha.3`. That cordis step renames
+    // the registry classes (`RegistryService` → `ComponentRegistry`,
+    // `ReflectService` → `ServiceRegistry`), drops the `strict` argument from
+    // `ctx.get()` (the read now returns a not-ready provider's value only when
+    // the caller has that service injected), and makes `fiber.inject` a getter
+    // that must be replaced through `fiber.setInject()`. This plugin calls
+    // `ctx.get()` with one argument only, never writes `fiber.inject`, and
+    // `ctx.on` still returns a callable `Disposable` — so every surface it
+    // calls keeps working. `std:timer` stays the key. Of the DSH surfaces read
+    // here, only `boot/app-boot` changes (root-teardown `NOT_LIVE` handling in
+    // recomposition, `ctx.reflect.store` → `ctx[Context.services].store`); the
+    // remaining packages are byte-identical to `alpha.1`.
     minimum: '0.4.1-0',
     maximumExclusive: '0.4.2-0',
     capabilities: {

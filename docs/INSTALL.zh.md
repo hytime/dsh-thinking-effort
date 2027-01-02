@@ -37,7 +37,7 @@ ls "${DSH_HOME:-$HOME/.dsh}/profiles"
 
 发布包使用 `lib/index.js` 作为 Host 入口，使用 `lib/client.js` 作为 Client 入口。从 TypeScript 或 locale 源码开发时，启动 DSH 或打包前必须先运行 `pnpm run build`。
 
-当前 DSH 没有公开的 semver metadata 契约，因此运行时能力探测是权威来源。只有显式 metadata 或测试输入提供时才使用可选版本；未知合法版本仍按实际能力运行。受支持宿主（`>=0.1.7-alpha.1`，验证至 `0.4.1-alpha.1`）通过新版 `remote.settings` 使用 entry-config 模型；旧版 `connection.api.settings` 回退仍为旧 profile 保留且可选。
+当前 DSH 没有公开的 semver metadata 契约，因此运行时能力探测是权威来源。只有显式 metadata 或测试输入提供时才使用可选版本；未知合法版本仍按实际能力运行。受支持宿主（`>=0.1.7-alpha.1`，验证至 `0.4.1-alpha.2`）通过新版 `remote.settings` 使用 entry-config 模型；旧版 `connection.api.settings` 回退仍为旧 profile 保留且可选。
 
 ### DSH Runtime、Gateway Protocol 与 Settings 模型兼容边界
 

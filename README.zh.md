@@ -51,7 +51,7 @@ profile 确认、旧包迁移、安装验证与排查见[安装指南](./docs/IN
 
 ## 兼容性
 
-**DSH Runtime compatibility：** 受支持宿主（`0.1.7-alpha.1` 至 `<0.4.2-0`，已验证至 `0.4.1-alpha.1`）通过 `remote.settings` 使用 entry-config 模型；旧版 `connection.api.settings` 回退仍为旧 profile 保留且可选。包根 Loader 条目导出 `Config` 并拥有 `thinking-effort` 分区，设置保存在当前 profile 的 `cordis.patch.yml`。更新但未映射的版本通过运行时能力探测继续运行，`engines.dsh` 不设人为上界。
+**DSH Runtime compatibility：** 受支持宿主（`0.1.7-alpha.1` 至 `<0.4.2-0`，已验证至 `0.4.1-alpha.2`）通过 `remote.settings` 使用 entry-config 模型；旧版 `connection.api.settings` 回退仍为旧 profile 保留且可选。包根 Loader 条目导出 `Config` 并拥有 `thinking-effort` 分区，设置保存在当前 profile 的 `cordis.patch.yml`。更新但未映射的版本通过运行时能力探测继续运行，`engines.dsh` 不设人为上界。
 
 **Gateway Protocol compatibility：** DSH schema、运行时与路由协议共同暴露时，插件映射 18 个标量 `llm-pi-ai.compat` 字段。安装并启用可选的 `dsh-llm-openai-completions` transport 后，可以接管符合条件的自定义 OpenAI 兼容思考模型供应商。
 

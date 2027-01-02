@@ -10,6 +10,11 @@
 
 ## [Unreleased]
 
+### 互換性 / Compatibility
+
+- 互換性検証の基準を `0.4.1-alpha.2` に引き上げました：公開マトリックスの `compatibility-latest` ホストを `dsh-v0.4.1-alpha.2` に変更し、4 言語の README/INSTALL の「検証済み」表記を合わせ、`tests/compat.test.ts` と `tests/client-registration.test.ts` に同バージョンのケースを追加しました。`0.4.1-alpha.2` は既存の `0.4.1` ウィンドウ（`0.4.1-0` から `<0.4.2-0`）に収まるため新しいウィンドウは不要で、peer 範囲 `>=4.3.1-alpha.1 <4.3.2-0` も cordis `4.3.1-alpha.3` を包含済みです。
+- 上流の確認：`0.4.1-alpha.2` は `alpha.1` 比 380 コミットで、vendored cordis が `4.3.1-alpha.1` から `4.3.1-alpha.3` へ上がり、`RegistryService` → `ComponentRegistry`、`ReflectService` → `ServiceRegistry` に改名、`ctx.get()` の `strict` 引数を削除（未就緒の提供者値は呼び出し側が当該サービスを注入済みの場合のみ返す）、`fiber.inject` は読み取り専用 getter になり `fiber.setInject()` が新設されました。本プラグインの `ctx.get()` はすべて単一引数で、`fiber.inject` を書かず、`ctx.on()` の戻り値は呼び出し可能な `Disposable` のまま、`std:timer` キーも不変です。新規のアップグレードガイドは `cordis-fiber-inject` のみで本プラグインには該当しません。DSH 側で読む面は `boot/app-boot` のみ変更（ルート停止時の `NOT_LIVE` 処理と `ctx.reflect.store` の内部アクセス）で、残り 10 の依存パッケージと `plugin-compatibility` は `alpha.1` とバイト単位で同一です。
+
 ## [0.4.8] - 2027-01-01
 
 ### 互換性と修正 / Compatibility and fixes

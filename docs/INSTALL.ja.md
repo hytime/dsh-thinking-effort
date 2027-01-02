@@ -31,7 +31,7 @@ ls "${DSH_HOME:-$HOME/.dsh}/profiles"
 
 公開パッケージの Host 入口は `lib/index.js`、Client 入口は `lib/client.js` です。TypeScript または locale のソースから開発する場合は、DSH の起動やパッケージ作成の前に `pnpm run build` を実行してください。
 
-現在の DSH には公開された semver metadata 契約がないため、実行時の capability detection を権威あるソースとします。任意のバージョンは明示的な metadata またはテスト入力がある場合だけ使用し、未知の有効なバージョンでも検出した能力に従って動作します。対応 Host（`>=0.1.7-alpha.1`、`0.4.1-alpha.1` まで検証）は新しい `remote.settings` 経由の entry-config モデルを使います。旧 `connection.api.settings` フォールバックは古い profile 向けに任意で残ります。
+現在の DSH には公開された semver metadata 契約がないため、実行時の capability detection を権威あるソースとします。任意のバージョンは明示的な metadata またはテスト入力がある場合だけ使用し、未知の有効なバージョンでも検出した能力に従って動作します。対応 Host（`>=0.1.7-alpha.1`、`0.4.1-alpha.2` まで検証）は新しい `remote.settings` 経由の entry-config モデルを使います。旧 `connection.api.settings` フォールバックは古い profile 向けに任意で残ります。
 
 ### DSH Runtime と Gateway Protocol と Settings モデルの互換境界
 

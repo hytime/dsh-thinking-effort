@@ -58,6 +58,7 @@ describe('version capability map', () => {
     expect(hasNativeOpenCodeSessionHeader('0.2.0-rc.2')).toBe(true)
     expect(hasNativeOpenCodeSessionHeader('0.2.2-alpha.3')).toBe(true)
     expect(hasNativeOpenCodeSessionHeader('0.4.1-alpha.1')).toBe(true)
+    expect(hasNativeOpenCodeSessionHeader('0.4.1-alpha.2')).toBe(true)
     expect(hasNativeOpenCodeSessionHeader('0.9.0')).toBe(true)
     expect(hasNativeOpenCodeSessionHeader('bad')).toBe(false)
     expect(hasNativeOpenCodeSessionHeader(undefined)).toBe(false)
@@ -86,7 +87,7 @@ describe('version capability map', () => {
       '0.2.3-0', '0.2.3-alpha.1', '0.2.3-alpha.2', '0.2.3',
       '0.3.0-0', '0.3.0-alpha.1', '0.3.0',
       '0.4.0-0', '0.4.0-alpha.1', '0.4.0',
-      '0.4.1-0', '0.4.1-alpha.1', '0.4.1',
+      '0.4.1-0', '0.4.1-alpha.1', '0.4.1-alpha.2', '0.4.1',
     ]) {
       expect(capabilitiesForVersion(version)).toEqual(windowCapabilities)
       expect(takeoverTransportForVersion(version)).toBe('optional')
@@ -111,6 +112,7 @@ describe('version capability map', () => {
     expect(capabilitiesForVersion('0.3.0-alpha.1+build.5')).toEqual(windowCapabilities)
     expect(capabilitiesForVersion('0.4.0-alpha.1+build.5')).toEqual(windowCapabilities)
     expect(capabilitiesForVersion('0.4.1-alpha.1+build.5')).toEqual(windowCapabilities)
+    expect(capabilitiesForVersion('0.4.1-alpha.2+build.5')).toEqual(windowCapabilities)
     expect(capabilitiesForVersion('0.4.2-0+build.5')).toBeUndefined()
   })
 

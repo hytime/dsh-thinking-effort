@@ -14,6 +14,13 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### 兼容性 / Compatibility
+
+- 兼容性验证基线上移至 `0.4.1-alpha.2`：发布矩阵的 `compatibility-latest` 宿主改为 `dsh-v0.4.1-alpha.2`，四语言 README/INSTALL 的“已验证至”同步，`tests/compat.test.ts` 与 `tests/client-registration.test.ts` 补充该版本用例。`0.4.1-alpha.2` 仍落在既有 `0.4.1` 窗口（`0.4.1-0` 至 `<0.4.2-0`）内，无需新增窗口，peer 范围 `>=4.3.1-alpha.1 <4.3.2-0` 也已覆盖其 cordis `4.3.1-alpha.3`。
+- 上游核对：`0.4.1-alpha.2` 相对 `alpha.1` 有 380 个提交，vendored cordis 从 `4.3.1-alpha.1` 升到 `4.3.1-alpha.3`，重命名 `RegistryService` → `ComponentRegistry`、`ReflectService` → `ServiceRegistry`，`ctx.get()` 移除 `strict` 参数（未就绪的提供者值仅在调用方已注入该服务时返回），`fiber.inject` 改为只读 getter 并新增 `fiber.setInject()`。本插件 `ctx.get()` 全部为单参数调用、从不写入 `fiber.inject`，`ctx.on()` 的返回值仍是可调用的 `Disposable`，`std:timer` 键未变；`cordis-fiber-inject` 是唯一新增升级指南且不涉及本插件。DSH 读取面中仅 `boot/app-boot` 有改动（根卸载期的 `NOT_LIVE` 处理与 `ctx.reflect.store` 的内部访问），其余 10 个依赖包与 `alpha.1` 逐字节相同，`plugin-compatibility` 亦逐字节相同。
+- Moved the compatibility verification baseline to `0.4.1-alpha.2`: the publish matrix's `compatibility-latest` host is now `dsh-v0.4.1-alpha.2`, the four-language README/INSTALL "verified through" lines match, and `tests/compat.test.ts` plus `tests/client-registration.test.ts` gained cases for that version. `0.4.1-alpha.2` still falls in the existing `0.4.1` window (`0.4.1-0` to `<0.4.2-0`), so no new window is needed, and the peer range `>=4.3.1-alpha.1 <4.3.2-0` already covers its cordis `4.3.1-alpha.3`.
+- Upstream check: `0.4.1-alpha.2` has 380 commits over `alpha.1`; vendored cordis moves from `4.3.1-alpha.1` to `4.3.1-alpha.3`, renaming `RegistryService` → `ComponentRegistry` and `ReflectService` → `ServiceRegistry`, dropping the `ctx.get()` `strict` argument (a not-ready provider's value is returned only when the caller has that service injected) and turning `fiber.inject` into a read-only getter with a new `fiber.setInject()`. This plugin calls `ctx.get()` with one argument only, never writes `fiber.inject`, still gets a callable `Disposable` from `ctx.on()`, and the `std:timer` key did not move; `cordis-fiber-inject` is the only new upgrade guide and does not apply to this plugin. Among the DSH surfaces read here only `boot/app-boot` changed (root-teardown `NOT_LIVE` handling and internal `ctx.reflect.store` access); the other 10 dependency packages are byte-identical to `alpha.1`, and so is `plugin-compatibility`.
+
 ## [0.4.8] - 2027-01-01
 
 ### 兼容性与修复 / Compatibility and fixes

@@ -51,7 +51,7 @@ See the [installation guide](./docs/INSTALL.md) for profile discovery, migration
 
 ## Compatibility
 
-**DSH Runtime compatibility:** supported hosts (`0.1.7-alpha.1` to `<0.4.2-0`, verified through `0.4.1-alpha.1`) use `remote.settings` with the entry-config model; the older `connection.api.settings` fallback remains optional for legacy profiles. The root Loader entry owns `Config` and the `thinking-effort` section; settings live in the active profile's `cordis.patch.yml`. Newer unmapped versions run through runtime capability detection and are not blocked by an artificial `engines.dsh` upper bound.
+**DSH Runtime compatibility:** supported hosts (`0.1.7-alpha.1` to `<0.4.2-0`, verified through `0.4.1-alpha.2`) use `remote.settings` with the entry-config model; the older `connection.api.settings` fallback remains optional for legacy profiles. The root Loader entry owns `Config` and the `thinking-effort` section; settings live in the active profile's `cordis.patch.yml`. Newer unmapped versions run through runtime capability detection and are not blocked by an artificial `engines.dsh` upper bound.
 
 **Gateway Protocol compatibility:** the plugin maps 18 scalar `llm-pi-ai.compat` fields when the DSH schema, runtime and route protocol expose them. The optional `dsh-llm-openai-completions` transport can take over eligible custom OpenAI-compatible thinking providers when installed and enabled.
 

@@ -31,7 +31,7 @@ ls "${DSH_HOME:-$HOME/.dsh}/profiles"
 
 게시 패키지의 Host 진입점은 `lib/index.js`, Client 진입점은 `lib/client.js`입니다. TypeScript 또는 locale 소스에서 개발할 때는 DSH를 실행하거나 패키지를 만들기 전에 `pnpm run build`를 실행하세요.
 
-현재 DSH에는 공개된 semver metadata 계약이 없으므로 런타임 capability detection이 권위 있는 출처입니다. 선택적 버전은 명시적인 metadata 또는 테스트 입력이 있을 때만 사용하며, 알 수 없는 유효한 버전도 감지된 capability에 따라 계속 실행합니다. 지원 Host(`>=0.1.7-alpha.1`, `0.4.1-alpha.1`까지 검증)는 최신 `remote.settings`를 통한 entry-config 모델을 사용합니다. 구 `connection.api.settings` 폴백은 오래된 profile용으로 선택 사항으로 남습니다.
+현재 DSH에는 공개된 semver metadata 계약이 없으므로 런타임 capability detection이 권위 있는 출처입니다. 선택적 버전은 명시적인 metadata 또는 테스트 입력이 있을 때만 사용하며, 알 수 없는 유효한 버전도 감지된 capability에 따라 계속 실행합니다. 지원 Host(`>=0.1.7-alpha.1`, `0.4.1-alpha.2`까지 검증)는 최신 `remote.settings`를 통한 entry-config 모델을 사용합니다. 구 `connection.api.settings` 폴백은 오래된 profile용으로 선택 사항으로 남습니다.
 
 ### DSH Runtime, Gateway Protocol 및 Settings 모델 호환 경계
 

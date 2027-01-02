@@ -233,19 +233,19 @@ jobs:
           trap cleanup EXIT INT TERM
 
           mkdir -p "$RUN_ROOT" "$RUN_ROOT/homes"
-          LATEST_ROOT="$RUN_ROOT/dsh-v0.4.1-alpha.1"
+          LATEST_ROOT="$RUN_ROOT/dsh-v0.4.1-alpha.2"
           CACHE_ROOT="${{ runner.temp }}/dsh-latest-roots"
-          if [[ -d "$CACHE_ROOT/dsh-v0.4.1-alpha.1/lib" ]]; then
-            cp -R "$CACHE_ROOT/dsh-v0.4.1-alpha.1" "$LATEST_ROOT"
+          if [[ -d "$CACHE_ROOT/dsh-v0.4.1-alpha.2/lib" ]]; then
+            cp -R "$CACHE_ROOT/dsh-v0.4.1-alpha.2" "$LATEST_ROOT"
           else
-            git clone --depth 1 --branch dsh-v0.4.1-alpha.1 https://github.com/deepseek-ai/deepseek-harness.git "$LATEST_ROOT"
+            git clone --depth 1 --branch dsh-v0.4.1-alpha.2 https://github.com/deepseek-ai/deepseek-harness.git "$LATEST_ROOT"
             (cd "$LATEST_ROOT" && pnpm install --frozen-lockfile && pnpm run build)
             mkdir -p "$CACHE_ROOT"
-            cp -R "$LATEST_ROOT" "$CACHE_ROOT/dsh-v0.4.1-alpha.1"
+            cp -R "$LATEST_ROOT" "$CACHE_ROOT/dsh-v0.4.1-alpha.2"
           fi
           (cd "$LATEST_ROOT" && pnpm rebuild --pending fs-ext)
 
-          test "$(node -p "require('$LATEST_ROOT/package.json').version")" = "0.4.1-alpha.1"
+          test "$(node -p "require('$LATEST_ROOT/package.json').version")" = "0.4.1-alpha.2"
           pnpm pack --skip-manifest-obfuscation --json --pack-destination "$RUN_ROOT" > "$RUN_ROOT/pack.json"
           tarball_name="$(node -e "console.log(require('path').basename(JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).filename))" "$RUN_ROOT/pack.json")"
           TARBALL="$RUN_ROOT/$tarball_name"

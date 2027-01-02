@@ -51,7 +51,7 @@ profile 확인, 이전 패키지 마이그레이션, 설치 검증과 문제 해
 
 ## 호환성
 
-**DSH Runtime compatibility:** 지원 호스트(`0.1.7-alpha.1`부터 `<0.4.2-0`까지, `0.4.1-alpha.1`까지 검증)는 `remote.settings`의 entry-config 모델을 사용합니다. 이전 `connection.api.settings` 폴백은 오래된 profile을 위해 선택 사항으로 남습니다. 패키지 루트 Loader 항목이 `Config`와 `thinking-effort` 섹션을 소유하고 설정은 현재 profile의 `cordis.patch.yml`에 저장됩니다. 매핑되지 않은 새 버전은 런타임 capability detection으로 동작하며 `engines.dsh`에 인위적인 상한이 없습니다.
+**DSH Runtime compatibility:** 지원 호스트(`0.1.7-alpha.1`부터 `<0.4.2-0`까지, `0.4.1-alpha.2`까지 검증)는 `remote.settings`의 entry-config 모델을 사용합니다. 이전 `connection.api.settings` 폴백은 오래된 profile을 위해 선택 사항으로 남습니다. 패키지 루트 Loader 항목이 `Config`와 `thinking-effort` 섹션을 소유하고 설정은 현재 profile의 `cordis.patch.yml`에 저장됩니다. 매핑되지 않은 새 버전은 런타임 capability detection으로 동작하며 `engines.dsh`에 인위적인 상한이 없습니다.
 
 **Gateway Protocol compatibility:** DSH schema, 런타임, 라우트 프로토콜이 노출하는 경우 18개 스칼라 `llm-pi-ai.compat` 필드를 매핑합니다. 선택 사항인 `dsh-llm-openai-completions` transport를 설치하고 활성화하면 조건을 충족하는 사용자 지정 OpenAI 호환 사고 provider를 takeover할 수 있습니다.
 

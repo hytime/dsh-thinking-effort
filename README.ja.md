@@ -51,7 +51,7 @@ rm -f "${DSH_HOME:-$HOME/.dsh}/thinking-effort-loaded.json"
 
 ## 互換性
 
-**DSH Runtime compatibility：** 対応ホスト（`0.1.7-alpha.1` から `<0.4.2-0`、`0.4.1-alpha.1` まで検証済み）は `remote.settings` の entry-config モデルを使います。旧 `connection.api.settings` フォールバックは古い profile 向けにオプションで残ります。パッケージのルート Loader エントリが `Config` と `thinking-effort` セクションを所有し、設定は現在の profile の `cordis.patch.yml` に保存されます。未マップの新しいバージョンは実行時 capability detection で動作し、`engines.dsh` に人為的な上限はありません。
+**DSH Runtime compatibility：** 対応ホスト（`0.1.7-alpha.1` から `<0.4.2-0`、`0.4.1-alpha.2` まで検証済み）は `remote.settings` の entry-config モデルを使います。旧 `connection.api.settings` フォールバックは古い profile 向けにオプションで残ります。パッケージのルート Loader エントリが `Config` と `thinking-effort` セクションを所有し、設定は現在の profile の `cordis.patch.yml` に保存されます。未マップの新しいバージョンは実行時 capability detection で動作し、`engines.dsh` に人為的な上限はありません。
 
 **Gateway Protocol compatibility：** DSH schema、実行時、ルートプロトコルが公開する場合に、18 個のスカラー `llm-pi-ai.compat` フィールドをマップします。オプションの `dsh-llm-openai-completions` transport をインストールして有効にすると、条件を満たすカスタム OpenAI 互換の思考プロバイダーを takeover できます。
 

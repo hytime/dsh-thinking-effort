@@ -922,6 +922,7 @@ describe('client registration', () => {
     expect(resolveTakeoverProviders({ version: '0.2.0-rc.2', runtimeProfile: 'modern', descriptorSchema: fullSchema, piAi })).toEqual(['local'])
     // The newest mapped line takes the mapped path too, not the fallback.
     expect(resolveTakeoverProviders({ version: '0.4.1-alpha.1', runtimeProfile: 'modern', descriptorSchema: fullSchema, piAi })).toEqual(['local'])
+    expect(resolveTakeoverProviders({ version: '0.4.1-alpha.2', runtimeProfile: 'modern', descriptorSchema: fullSchema, piAi })).toEqual(['local'])
     // An unmapped newer version falls back to what the host actually reports.
     expect(resolveTakeoverProviders({ version: '0.4.2-0', runtimeProfile: 'modern', descriptorSchema: fullSchema, piAi })).toEqual(['local'])
     // The fallback still fails closed without a capable profile or schema.

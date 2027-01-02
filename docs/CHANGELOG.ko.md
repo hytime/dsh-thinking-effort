@@ -10,6 +10,11 @@
 
 ## [Unreleased]
 
+### 호환성 / Compatibility
+
+- 호환성 검증 기준을 `0.4.1-alpha.2`로 올렸습니다: 배포 매트릭스의 `compatibility-latest` 호스트를 `dsh-v0.4.1-alpha.2`로 바꾸고, 4개 언어 README/INSTALL의 "검증" 표기를 맞추고, `tests/compat.test.ts`와 `tests/client-registration.test.ts`에 해당 버전 케이스를 추가했습니다. `0.4.1-alpha.2`는 기존 `0.4.1` 윈도우(`0.4.1-0` ~ `<0.4.2-0`)에 속하므로 새 윈도우가 필요 없고, peer 범위 `>=4.3.1-alpha.1 <4.3.2-0`도 cordis `4.3.1-alpha.3`을 이미 포함합니다.
+- 업스트림 확인: `0.4.1-alpha.2`는 `alpha.1` 대비 380개 커밋이며 vendored cordis가 `4.3.1-alpha.1`에서 `4.3.1-alpha.3`으로 올라가 `RegistryService` → `ComponentRegistry`, `ReflectService` → `ServiceRegistry`로 이름을 바꾸고, `ctx.get()`의 `strict` 인자를 제거했습니다(미준비 제공자의 값은 호출자가 해당 서비스를 주입한 경우에만 반환). `fiber.inject`는 읽기 전용 getter가 되었고 `fiber.setInject()`가 새로 생겼습니다. 이 플러그인의 `ctx.get()`는 모두 단일 인자이고 `fiber.inject`를 쓰지 않으며, `ctx.on()`의 반환값은 여전히 호출 가능한 `Disposable`이고 `std:timer` 키도 변하지 않았습니다. 새 업그레이드 가이드는 `cordis-fiber-inject` 하나뿐이며 이 플러그인에는 해당하지 않습니다. DSH 쪽에서 읽는 면은 `boot/app-boot`만 변경(루트 종료 시 `NOT_LIVE` 처리와 `ctx.reflect.store`의 내부 접근)되었고, 나머지 10개 의존 패키지와 `plugin-compatibility`는 `alpha.1`과 바이트 단위로 동일합니다.
+
 ## [0.4.8] - 2027-01-01
 
 ### 호환성 및 수정 / Compatibility and fixes

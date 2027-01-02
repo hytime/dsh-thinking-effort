@@ -647,7 +647,7 @@ git merge-base --is-ancestor "$GITHUB_SHA" origin/main
   );
   assert.ok(latestBuild && typeof latestBuild.run === 'string', 'compatibility-latest must install the package into the latest official DSH host');
   for (const required of [
-    'dsh-v0.4.1-alpha.1',
+    'dsh-v0.4.1-alpha.2',
     'pnpm install --frozen-lockfile',
     'pnpm run build',
     'pnpm rebuild --pending fs-ext',

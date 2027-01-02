@@ -31,7 +31,7 @@ ls "${DSH_HOME:-$HOME/.dsh}/profiles"
 
 Use the built package entries `lib/index.js` for Host and `lib/client.js` for Client. When developing from TypeScript or locale sources, run `pnpm run build` before starting DSH or packing the package.
 
-Current DSH does not expose a public semver metadata contract, so runtime capability detection is authoritative. An optional version is used only when explicit metadata or test input supplies it; unknown valid versions still use the detected capabilities. Supported hosts (`>=0.1.7-alpha.1`, verified through `0.4.1-alpha.1`) use the entry-config model through modern `remote.settings`; the legacy `connection.api.settings` fallback remains optional for older profiles.
+Current DSH does not expose a public semver metadata contract, so runtime capability detection is authoritative. An optional version is used only when explicit metadata or test input supplies it; unknown valid versions still use the detected capabilities. Supported hosts (`>=0.1.7-alpha.1`, verified through `0.4.1-alpha.2`) use the entry-config model through modern `remote.settings`; the legacy `connection.api.settings` fallback remains optional for older profiles.
 
 ### DSH Runtime, Gateway Protocol, and Settings model compatibility
 
